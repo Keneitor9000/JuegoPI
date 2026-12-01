@@ -1,5 +1,7 @@
 # Neon Riders — Joc base
 
+**Repositori:** https://github.com/Keneitor9000/JuegoPI
+
 Primera fase del joc: arena, moto, moviment i estela lluminosa amb estètica cyberpunk.
 Fet amb **Godot 4.7** (2D, renderer *GL Compatibility*).
 
