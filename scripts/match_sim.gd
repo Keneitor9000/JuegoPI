@@ -1,0 +1,216 @@
+class_name MatchSim
+extends RefCounted
+
+## Simulació autoritativa del servidor. Totes les motos, esteles i col·lisions
+## es resolen aquí; els clients només reben instantànies.
+
+const SPEED: float = 320.0
+const TURN: float = 6.0
+const HIT_RADIUS: float = 6.0
+
+var players: Array = []
+var elimination_order: Array = []
+var bounds: Rect2
+var obstacles: Array[Rect2] = []
+
+var _pending_points: Dictionary = {}
+var _pending_deaths: Array = []
+
+
+func setup(match_data: Dictionary) -> void:
+	bounds = Rect2(Arena.LEFT, Arena.TOP, Arena.WIDTH, Arena.HEIGHT)
+	obstacles = Arena.get_obstacles()
+	players.clear()
+	elimination_order.clear()
+	_pending_points.clear()
+	_pending_deaths.clear()
+
+	var pdata: Dictionary = match_data.get("players", {})
+	var ids: Array = pdata.keys()
+	ids.sort()
+	var n := ids.size()
+	var center := Vector2(640, 360)
+	var radius := 170.0 if n < 5 else 205.0
+
+	for i in range(n):
+		var id: int = ids[i]
+		var info: Dictionary = pdata[id]
+		var a := TAU * float(i) / float(maxi(n, 1)) - PI * 0.5
+		var pos := center + Vector2.from_angle(a) * radius
+		var dir := Vector2.from_angle(a + PI * 0.5)
+		players.append({
+			"id": id,
+			"name": info.get("name", "PLAYER"),
+			"color": info.get("color", Color.CYAN),
+			"pos": pos,
+			"dir": dir,
+			"alive": true,
+			"reason": "",
+			"trail": PackedVector2Array([pos]),
+			"since": 0.0,
+		})
+
+
+func tick(delta: float, inputs: Dictionary) -> void:
+	for p in players:
+		if not p["alive"]:
+			continue
+		var steer := clampf(float(inputs.get(p["id"], 0.0)), -1.0, 1.0)
+		if steer != 0.0:
+			var dir: Vector2 = p["dir"]
+			p["dir"] = dir.rotated(steer * TURN * delta).normalized()
+		var pos: Vector2 = p["pos"]
+		var dir2: Vector2 = p["dir"]
+		pos += dir2 * SPEED * delta
+		p["pos"] = pos
+
+		p["since"] = float(p["since"]) + SPEED * delta
+		if float(p["since"]) >= 5.0:
+			p["since"] = 0.0
+			var id: int = p["id"]
+			if not _pending_points.has(id):
+				_pending_points[id] = []
+			_pending_points[id].append(pos)
+			var tr: PackedVector2Array = p["trail"]
+			tr.append(pos)
+			p["trail"] = tr
+
+	# Les col·lisions es comproben després de moure tothom.
+	for p in players:
+		if not p["alive"]:
+			continue
+		if _check(p):
+			_kill(p, "XOC")
+
+
+func _check(p: Dictionary) -> bool:
+	var pos: Vector2 = p["pos"]
+	var r := HIT_RADIUS
+	if pos.x < bounds.position.x + r or pos.x > bounds.end.x - r:
+		return true
+	if pos.y < bounds.position.y + r or pos.y > bounds.end.y - r:
+		return true
+	for o in obstacles:
+		if o.grow(r).has_point(pos):
+			return true
+	# Les esteles romanen letals després de l'eliminació del seu propietari.
+	for other in players:
+		var tr: PackedVector2Array = other["trail"]
+		if _hits_trail(pos, tr, other["id"] == p["id"]):
+			return true
+	return false
+
+
+func _hits_trail(pos: Vector2, pts: PackedVector2Array, is_own: bool) -> bool:
+	var n := pts.size()
+	if n < 4:
+		return false
+	var skip := 5 if is_own else 0
+	var limit := n - skip
+	var i := 0
+	while i < limit - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var r := HIT_RADIUS
+		if pos.x < minf(a.x, b.x) - r or pos.x > maxf(a.x, b.x) + r \
+			or pos.y < minf(a.y, b.y) - r or pos.y > maxf(a.y, b.y) + r:
+			i += 1
+			continue
+		var ab := b - a
+		var len2 := ab.length_squared()
+		var d := 999.0
+		if len2 < 0.0001:
+			d = pos.distance_to(a)
+		else:
+			var k := clampf((pos - a).dot(ab) / len2, 0.0, 1.0)
+			d = pos.distance_to(a + ab * k)
+		if d < r:
+			return true
+		i += 1
+	return false
+
+
+func _kill(p: Dictionary, reason: String) -> void:
+	if not p["alive"]:
+		return
+	p["alive"] = false
+	p["reason"] = reason
+	var id: int = p["id"]
+	elimination_order.append(id)
+	_pending_deaths.append({
+		"id": id,
+		"pos": p["pos"],
+		"color": p["color"],
+		"name": p["name"],
+		"reason": reason,
+	})
+
+
+func kill_disconnected(id: int) -> void:
+	for p in players:
+		if p["id"] == id:
+			_kill(p, "DESCONNEXIÓ")
+
+
+func alive_count() -> int:
+	var c := 0
+	for p in players:
+		if p["alive"]:
+			c += 1
+	return c
+
+
+func get_snapshot() -> Dictionary:
+	var states: Array = []
+	for p in players:
+		var dir: Vector2 = p["dir"]
+		var pos: Vector2 = p["pos"]
+		states.append({
+			"id": p["id"],
+			"x": pos.x,
+			"y": pos.y,
+			"a": dir.angle(),
+			"alive": p["alive"],
+		})
+	var snap := {
+		"states": states,
+		"points": _pending_points.duplicate(true),
+		"deaths": _pending_deaths.duplicate(true),
+	}
+	_pending_points.clear()
+	_pending_deaths.clear()
+	return snap
+
+
+func get_results() -> Array:
+	var winner_id := -1
+	for p in players:
+		if p["alive"]:
+			winner_id = p["id"]
+
+	var order: Array = elimination_order.duplicate()
+	if winner_id == -1 and not order.is_empty():
+		# Tots han xocat al mateix tick: guanya l'últim eliminat.
+		winner_id = int(order[order.size() - 1])
+		order.pop_back()
+
+	var results: Array = []
+	var place := order.size() + 1
+	for i in range(order.size() - 1, -1, -1):
+		results.append(_make_entry(int(order[i]), place))
+		place -= 1
+	results.append(_make_entry(winner_id, 1))
+	return results
+
+
+func _make_entry(id: int, place: int) -> Dictionary:
+	for p in players:
+		if p["id"] == id:
+			return {
+				"id": id,
+				"name": p["name"],
+				"color": p["color"],
+				"place": place,
+				"reason": p["reason"],
+			}
+	return {"id": id, "name": "???", "color": Color.WHITE, "place": place, "reason": ""}

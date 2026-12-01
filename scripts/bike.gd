@@ -14,6 +14,7 @@ var color: Color = Color(0.18, 0.94, 1.0)
 var direction: Vector2 = Vector2.RIGHT
 var alive: bool = true
 var frozen: bool = false
+var simulated_by_network: bool = false
 var steer_input: float = 0.0
 var player_controlled: bool = true
 
@@ -38,6 +39,21 @@ func setup(p_color: Color, p_trail: Trail, p_arena: Arena, p_all_trails: Array) 
 	reset(Vector2(640, 360), Vector2.RIGHT)
 
 
+func setup_network(p_color: Color) -> void:
+	color = p_color
+	player_controlled = false
+	simulated_by_network = true
+	alive = true
+	visible = true
+
+
+func set_visual_state(p_pos: Vector2, p_angle: float, p_alive: bool) -> void:
+	position = p_pos
+	rotation = p_angle
+	alive = p_alive
+	visible = p_alive
+
+
 func reset(p_pos: Vector2, p_dir: Vector2) -> void:
 	position = p_pos
 	direction = p_dir.normalized()
@@ -54,7 +70,7 @@ func reset(p_pos: Vector2, p_dir: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	if not alive or frozen:
+	if not alive or frozen or simulated_by_network:
 		return
 
 	if player_controlled:

@@ -1,0 +1,115 @@
+extends Control
+
+## Sala d'espera: mostra els jugadors connectats i deixa iniciar la partida.
+
+var info_label: Label
+var player_box: VBoxContainer
+var start_btn: Button
+var status_label: Label
+
+
+func _ready() -> void:
+	add_child(Arena.new())
+
+	var panel := UIKit.make_panel()
+	panel.position = Vector2(340, 100)
+	panel.custom_minimum_size = Vector2(600, 520)
+	add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+
+	var title := UIKit.make_label("SALA D'ESPERA", 34, UIKit.CYAN, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+
+	info_label = UIKit.make_label("", 16, UIKit.MAGENTA)
+	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(info_label)
+
+	box.add_child(HSeparator.new())
+	box.add_child(UIKit.make_label("JUGADORS CONNECTATS", 15, UIKit.DIM))
+
+	player_box = VBoxContainer.new()
+	player_box.add_theme_constant_override("separation", 8)
+	box.add_child(player_box)
+
+	box.add_child(HSeparator.new())
+
+	start_btn = UIKit.make_button("INICIAR PARTIDA", UIKit.CYAN)
+	start_btn.pressed.connect(_on_start_pressed)
+	box.add_child(start_btn)
+
+	var quit_btn := UIKit.make_button("SORTIR DE LA SALA", Color(0.6, 0.65, 0.75))
+	quit_btn.custom_minimum_size = Vector2(320, 42)
+	quit_btn.pressed.connect(_on_quit_pressed)
+	box.add_child(quit_btn)
+
+	status_label = UIKit.make_label("", 15, UIKit.DIM)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(status_label)
+
+	Net.players_updated.connect(_refresh)
+	Net.match_started.connect(_on_match_started)
+	Net.connection_error.connect(_on_connection_error)
+	Net.server_lost.connect(_on_server_lost)
+	_refresh()
+
+
+func _refresh() -> void:
+	for child in player_box.get_children():
+		child.queue_free()
+
+	var ids: Array = Net.players.keys()
+	ids.sort()
+	for id in ids:
+		var info: Dictionary = Net.players[id]
+		var color: Color = info["color"]
+		var row := HBoxContainer.new()
+		row.add_child(UIKit.color_chip(color, 16))
+		var suffix := "  (TU)" if id == Net.my_id else ""
+		row.add_child(UIKit.make_label("%s%s" % [info["name"], suffix], 20, color))
+		if Net.is_host and id == 1:
+			row.add_child(UIKit.make_label("  [HOST]", 14, UIKit.DIM))
+		player_box.add_child(row)
+
+	var n := ids.size()
+	if Net.is_host:
+		var local := _local_address()
+		info_label.text = "%s:%d  //  %d/6 JUGADORS" % [local, Net.host_port, n]
+	else:
+		info_label.text = "CONNECTAT A %s:%d" % [Net.host_address, Net.host_port]
+
+	start_btn.visible = Net.is_host
+	start_btn.disabled = n < 2
+	status_label.text = "Calen almenys 2 jugadors" if n < 2 else "Sala a punt"
+
+
+func _local_address() -> String:
+	for ip in IP.get_local_addresses():
+		if not ip.begins_with("127") and not ip.begins_with("::"):
+			return ip
+	return "127.0.0.1"
+
+
+func _on_start_pressed() -> void:
+	Net.request_start_match()
+
+
+func _on_quit_pressed() -> void:
+	Net.leave_room()
+	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+
+func _on_match_started() -> void:
+	get_tree().change_scene_to_file("res://scenes/Game.tscn")
+
+
+func _on_connection_error(message: String) -> void:
+	status_label.text = "ERROR: " + message
+
+
+func _on_server_lost() -> void:
+	status_label.text = "Servidor desconnectat"
+	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")

@@ -17,13 +17,17 @@ var obstacles: Array[Rect2] = []
 var _time: float = 0.0
 
 
-func _init() -> void:
-	obstacles = [
+static func get_obstacles() -> Array[Rect2]:
+	return [
 		Rect2(292, 188, 56, 56),
 		Rect2(932, 188, 56, 56),
 		Rect2(292, 476, 56, 56),
 		Rect2(932, 476, 56, 56),
 	]
+
+
+func _init() -> void:
+	obstacles = Arena.get_obstacles()
 	z_index = -10
 	set_process(true)
 
