@@ -25,6 +25,7 @@ signal server_lost()
 signal rooms_updated(rooms: Array)
 signal matchmaker_status(message: String)
 signal room_join_ready(info: Dictionary)
+signal lan_rooms_updated(rooms: Array)
 
 var player_name: String = "PLAYER"
 var host_address: String = "127.0.0.1"
@@ -45,6 +46,14 @@ var mm_room_registered: bool = false
 var mm_heartbeat: float = 0.0
 var rooms: Array = []
 var pending_join: Dictionary = {}
+
+const LAN_PORT: int = 7779
+var lan_udp: PacketPeerUDP = null
+var lan_broadcasting: bool = false
+var lan_room_name: String = ""
+var lan_game_port: int = 0
+var lan_broadcast_timer: float = 0.0
+var lan_rooms: Dictionary = {}
 
 
 func _ready() -> void:
@@ -103,6 +112,8 @@ func join_game(p_name: String, address: String, port: int) -> void:
 
 func leave_room() -> void:
 	unregister_room()
+	stop_lan_broadcast()
+	stop_lan_discovery()
 	disconnect_matchmaker()
 	reset_connection()
 
@@ -235,16 +246,28 @@ func _mm_send(text: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if mm_udp == null:
-		return
-	while mm_udp.get_available_packet_count() > 0:
-		_mm_handle(mm_udp.get_packet().get_string_from_utf8().strip_edges())
+	if mm_udp != null:
+		while mm_udp.get_available_packet_count() > 0:
+			_mm_handle(mm_udp.get_packet().get_string_from_utf8().strip_edges())
+		if mm_room_registered:
+			mm_heartbeat += _delta
+			if mm_heartbeat >= 5.0:
+				mm_heartbeat = 0.0
+				_mm_send("HOST|%s|%d" % [mm_room_name, mm_game_port])
 
-	if mm_room_registered:
-		mm_heartbeat += _delta
-		if mm_heartbeat >= 5.0:
-			mm_heartbeat = 0.0
-			_mm_send("HOST|%s|%d" % [mm_room_name, mm_game_port])
+	if lan_udp != null:
+		while lan_udp.get_available_packet_count() > 0:
+			var ip := lan_udp.get_packet_ip()
+			var p := lan_udp.get_packet_port()
+			var text := lan_udp.get_packet().get_string_from_utf8().strip_edges()
+			_lan_handle(ip, p, text)
+		_lan_cleanup()
+
+		if lan_broadcasting:
+			lan_broadcast_timer += _delta
+			if lan_broadcast_timer >= 2.0:
+				lan_broadcast_timer = 0.0
+				_lan_broadcast()
 
 
 func _mm_handle(text: String) -> void:
@@ -305,3 +328,81 @@ func unregister_room() -> void:
 
 func request_join_room(id: int) -> void:
 	_mm_send("JOIN|%d|%s" % [id, player_name])
+
+
+# --- Descobriment de sales a la LAN (UDP broadcast) ---
+
+func start_lan_discovery() -> void:
+	if lan_udp != null:
+		return
+	lan_udp = PacketPeerUDP.new()
+	if lan_udp.bind(LAN_PORT) != OK:
+		lan_udp = null
+		return
+	lan_udp.set_broadcast_enabled(true)
+
+
+func stop_lan_discovery() -> void:
+	if lan_udp != null:
+		lan_udp.close()
+		lan_udp = null
+	lan_rooms.clear()
+	lan_rooms_updated.emit([])
+
+
+func start_lan_broadcast(room_name: String, game_port: int) -> void:
+	lan_room_name = _clean_name(room_name)
+	lan_game_port = game_port
+	lan_broadcasting = true
+	lan_broadcast_timer = 0.0
+	if lan_udp == null:
+		start_lan_discovery()
+
+
+func stop_lan_broadcast() -> void:
+	lan_broadcasting = false
+
+
+func _lan_broadcast() -> void:
+	if lan_udp == null:
+		return
+	var msg := "NEON|%s|%d" % [lan_room_name, lan_game_port]
+	lan_udp.set_dest_address("255.255.255.255", LAN_PORT)
+	lan_udp.put_packet(msg.to_utf8_buffer())
+
+
+func _lan_handle(ip: String, _p: int, text: String) -> void:
+	if not text.begins_with("NEON|"):
+		return
+	var parts := text.split("|")
+	if parts.size() < 3:
+		return
+	var name := parts[1]
+	var port := int(parts[2])
+	var key := "%s:%d" % [ip, port]
+	lan_rooms[key] = {
+		"name": name,
+		"ip": ip,
+		"port": port,
+		"last": Time.get_ticks_msec(),
+	}
+	var arr: Array = []
+	for k in lan_rooms.keys():
+		var r: Dictionary = lan_rooms[k]
+		arr.append({"id": -1, "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
+	lan_rooms_updated.emit(arr)
+
+
+func _lan_cleanup() -> void:
+	var now := Time.get_ticks_msec()
+	var changed := false
+	for key in lan_rooms.keys():
+		if now - int(lan_rooms[key]["last"]) > 6000:
+			lan_rooms.erase(key)
+			changed = true
+	if changed:
+		var arr: Array = []
+		for k in lan_rooms.keys():
+			var r: Dictionary = lan_rooms[k]
+			arr.append({"id": -1, "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
+		lan_rooms_updated.emit(arr)

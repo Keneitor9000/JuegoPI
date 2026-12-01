@@ -6,6 +6,9 @@ var room_name_input: LineEdit
 var game_port_input: LineEdit
 var room_box: VBoxContainer
 var status_label: Label
+var _online_rooms: Array = []
+var _lan_rooms: Array = []
+var _refresh_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -65,31 +68,56 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 	box.add_child(back_btn)
 
-	Net.rooms_updated.connect(_refresh_rooms)
+	Net.rooms_updated.connect(_on_online_rooms)
+	Net.lan_rooms_updated.connect(_on_lan_rooms)
 	Net.matchmaker_status.connect(_on_status)
 	Net.room_join_ready.connect(_on_join_ready)
 	Net.connected_to_lobby.connect(_on_lobby_ready)
+	Net.start_lan_discovery()
 	Net.request_rooms()
 
 
-func _refresh_rooms(rooms: Array) -> void:
+func _on_online_rooms(rooms: Array) -> void:
+	_online_rooms = rooms
+	_refresh_rooms()
+
+
+func _on_lan_rooms(rooms: Array) -> void:
+	_lan_rooms = rooms
+	_refresh_rooms()
+
+
+func _refresh_rooms() -> void:
 	for child in room_box.get_children():
 		child.queue_free()
-	if rooms.is_empty():
-		room_box.add_child(UIKit.make_label("Cap sala oberta. Crea'n una!", 17, UIKit.DIM))
+	var all: Array = []
+	for r in _lan_rooms:
+		all.append(r)
+	for r in _online_rooms:
+		all.append(r)
+	if all.is_empty():
+		room_box.add_child(UIKit.make_label("Cap sala detectada. Crea'n una o refresca.", 17, UIKit.DIM))
 		return
-	for item in rooms:
+	for item in all:
 		var room: Dictionary = item
 		var row := HBoxContainer.new()
-		var info := UIKit.make_label("%s   //   %s:%d" % [room["name"], room["ip"], room["port"]], 18, UIKit.CYAN)
+		var tag := "LAN" if room.get("lan", false) else "ONLINE"
+		var info := UIKit.make_label("[%s] %s   //   %s:%d" % [tag, room["name"], room["ip"], room["port"]], 17, UIKit.CYAN)
 		info.custom_minimum_size = Vector2(430, 32)
 		row.add_child(info)
 		var btn := UIKit.make_button("UNIR-SE", UIKit.MAGENTA)
 		btn.custom_minimum_size = Vector2(150, 36)
-		var id: int = room["id"]
-		btn.pressed.connect(_on_join_pressed.bind(id))
+		var id: int = room.get("id", -1)
+		btn.pressed.connect(_on_join_room.bind(room))
 		row.add_child(btn)
 		room_box.add_child(row)
+
+
+func _process(delta: float) -> void:
+	_refresh_timer += delta
+	if _refresh_timer >= 3.0:
+		_refresh_timer = 0.0
+		Net.request_rooms()
 
 
 func _game_port() -> int:
@@ -104,11 +132,15 @@ func _on_create_pressed() -> void:
 	status_label.text = "Obrint la sala..."
 	Net.host_game(Net.player_name, port)
 	Net.register_room(room_name_input.text, port)
+	Net.start_lan_broadcast(room_name_input.text, port)
 
 
-func _on_join_pressed(id: int) -> void:
-	status_label.text = "Sol·licitant plaça..."
-	Net.request_join_room(id)
+func _on_join_room(room: Dictionary) -> void:
+	status_label.text = "Connectant..."
+	if room.get("lan", false):
+		Net.join_game(Net.player_name, str(room["ip"]), int(room["port"]))
+	else:
+		Net.request_join_room(int(room["id"]))
 
 
 func _on_join_ready(info: Dictionary) -> void:
@@ -125,6 +157,8 @@ func _on_status(message: String) -> void:
 
 
 func _on_back_pressed() -> void:
+	Net.stop_lan_broadcast()
+	Net.stop_lan_discovery()
 	Net.disconnect_matchmaker()
 	Net.reset_connection()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")

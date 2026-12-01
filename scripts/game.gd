@@ -204,6 +204,17 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if ended:
+		# La partida s'ha acabat: congelem totes les motos on estan.
+		for id in bike_nodes.keys():
+			bike_nodes[id].visible = bool(states.get(id, {}).get("alive", false))
+		_update_hud()
+		if feed_timer > 0.0:
+			feed_timer -= delta
+			if feed_timer <= 0.0:
+				feed_label.text = ""
+		return
+
 	for id in targets.keys():
 		var t: Dictionary = targets[id]
 		var s: Dictionary = states[id]
