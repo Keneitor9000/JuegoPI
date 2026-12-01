@@ -57,6 +57,27 @@ func _ready() -> void:
 	box.add_child(buttons)
 
 	box.add_child(HSeparator.new())
+
+	box.add_child(UIKit.make_label("UNIR-SE PER CODI", 15, UIKit.DIM))
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 10)
+	var code_input := UIKit.make_input("CODI DE SALA", 12)
+	code_input.custom_minimum_size = Vector2(260, 42)
+	code_row.add_child(code_input)
+	var code_btn := UIKit.make_button("UNIR-SE", UIKit.MAGENTA)
+	code_btn.custom_minimum_size = Vector2(150, 42)
+	code_btn.pressed.connect(func():
+		var c := code_input.text.strip_edges().to_upper()
+		if c.is_empty():
+			status_label.text = "Escriu un codi de sala"
+			return
+		status_label.text = "Sol·licitant plaça..."
+		Net.request_join_room(c)
+	)
+	code_row.add_child(code_btn)
+	box.add_child(code_row)
+
+	box.add_child(HSeparator.new())
 	box.add_child(UIKit.make_label("SALES DISPONIBLES", 15, UIKit.DIM))
 
 	room_box = VBoxContainer.new()
@@ -102,7 +123,7 @@ func _refresh_rooms() -> void:
 		var room: Dictionary = item
 		var row := HBoxContainer.new()
 		var tag := "LAN" if room.get("lan", false) else "ONLINE"
-		var info := UIKit.make_label("[%s] %s   //   %s:%d" % [tag, room["name"], room["ip"], room["port"]], 17, UIKit.CYAN)
+		var info := UIKit.make_label("[%s] %s   //   CODI: %s" % [tag, room["name"], room["code"]], 17, UIKit.CYAN)
 		info.custom_minimum_size = Vector2(430, 32)
 		row.add_child(info)
 		var btn := UIKit.make_button("UNIR-SE", UIKit.MAGENTA)
@@ -140,7 +161,7 @@ func _on_join_room(room: Dictionary) -> void:
 	if room.get("lan", false):
 		Net.join_game(Net.player_name, str(room["ip"]), int(room["port"]))
 	else:
-		Net.request_join_room(int(room["id"]))
+		Net.request_join_room(str(room["code"]))
 
 
 func _on_join_ready(info: Dictionary) -> void:

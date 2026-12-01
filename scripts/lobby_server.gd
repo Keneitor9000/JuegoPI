@@ -80,34 +80,48 @@ func _handle(ip: String, p: int, text: String) -> void:
 
 
 func _register(ip: String, p: int, parts: Array) -> void:
-	var room_name := "SALA"
+	var code := ""
 	var game_port := 7777
+	var room_name := "SALA"
 	if parts.size() > 1:
-		room_name = _sanitize(parts[1])
+		code = _sanitize(parts[1]).to_upper().substr(0, 8)
 	if parts.size() > 2:
 		game_port = int(parts[2])
+	if parts.size() > 3:
+		room_name = _sanitize(parts[3])
+	if code.is_empty():
+		code = _gen_code()
 
-	var existing_id := -1
-	for id in rooms.keys():
-		var r: Dictionary = rooms[id]
+	# Si el codi ja existeix, generem-ne un de nou.
+	while rooms.has(code):
+		code = _gen_code()
+
+	var existing_code := ""
+	for c in rooms.keys():
+		var r: Dictionary = rooms[c]
 		if r["ip"] == ip and r["control_port"] == p:
-			existing_id = id
+			existing_code = c
 			break
+	if existing_code != "":
+		rooms.erase(existing_code)
 
-	var id := existing_id
-	if id == -1:
-		id = next_room_id
-		next_room_id += 1
-	rooms[id] = {
+	rooms[code] = {
 		"name": room_name,
 		"ip": ip,
 		"port": game_port,
 		"control_port": p,
 		"last": Time.get_ticks_msec(),
 	}
-	_send(ip, p, "REGISTERED|%d" % id)
-	if existing_id == -1:
-		print("Sala registrada: %s (%s:%d) id=%d" % [room_name, ip, game_port, id])
+	_send(ip, p, "REGISTERED|%s" % code)
+	print("Sala registrada: %s (%s:%d) codi=%s" % [room_name, ip, game_port, code])
+
+
+func _gen_code() -> String:
+	var chars := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	var s := ""
+	for i in range(6):
+		s += chars[randi() % chars.length()]
+	return s
 
 
 func _leave(ip: String, p: int) -> void:
@@ -120,26 +134,26 @@ func _leave(ip: String, p: int) -> void:
 
 func _send_list(ip: String, p: int) -> void:
 	var items: Array = []
-	for id in rooms.keys():
-		var r: Dictionary = rooms[id]
-		items.append("%d,%s,%s,%d" % [id, r["name"], r["ip"], r["port"]])
+	for code in rooms.keys():
+		var r: Dictionary = rooms[code]
+		items.append("%s,%s,%s,%d" % [code, r["name"], r["ip"], r["port"]])
 	_send(ip, p, "ROOMS|" + ";".join(items))
 
 
 func _join(ip: String, p: int, parts: Array) -> void:
 	if parts.size() < 2:
 		return
-	var id := int(parts[1])
-	if not rooms.has(id):
+	var code := _sanitize(parts[1]).to_upper()
+	if not rooms.has(code):
 		_send(ip, p, "ERROR|Sala no trobada")
 		return
-	var r: Dictionary = rooms[id]
+	var r: Dictionary = rooms[code]
 	var who := "PLAYER"
 	if parts.size() > 2:
 		who = _sanitize(parts[2])
 	_send(ip, p, "JOIN_OK|%s|%d|%s" % [r["ip"], r["port"], r["name"]])
 	_send(str(r["ip"]), int(r["control_port"]), "INCOMING|%s|%d|%s" % [ip, p, who])
-	print("%s s'uneix a la sala %d" % [who, id])
+	print("%s s'uneix a la sala %s" % [who, code])
 
 
 func _cleanup() -> void:

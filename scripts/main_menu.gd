@@ -1,6 +1,6 @@
 extends Control
 
-## Menú principal: crear sala, unir-se directament o explorar sales online.
+## Menú principal: crear/unir-se a salas (LAN + online) sin escribir IP.
 
 var name_input: LineEdit
 var ip_input: LineEdit
@@ -8,6 +8,7 @@ var port_input: LineEdit
 var mm_ip_input: LineEdit
 var mm_port_input: LineEdit
 var status_label: Label
+var advanced_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -15,7 +16,7 @@ func _ready() -> void:
 
 	var panel := UIKit.make_panel()
 	panel.position = Vector2(388, 28)
-	panel.custom_minimum_size = Vector2(504, 664)
+	panel.custom_minimum_size = Vector2(504, 620)
 	add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -35,33 +36,7 @@ func _ready() -> void:
 	name_input.text = "PLAYER 01"
 	box.add_child(name_input)
 
-	box.add_child(UIKit.make_label("CONNEXIÓ DIRECTA  //  IP I PORT DEL HOST", 14, UIKit.DIM))
-	box.add_child(_make_address_row())
-
-	var host_btn := UIKit.make_button("CREAR SALA", UIKit.CYAN)
-	host_btn.pressed.connect(_on_host_pressed)
-	box.add_child(host_btn)
-
-	var join_btn := UIKit.make_button("UNIR-SE A LA SALA", UIKit.MAGENTA)
-	join_btn.pressed.connect(_on_join_pressed)
-	box.add_child(join_btn)
-
-	box.add_child(HSeparator.new())
-
-	box.add_child(UIKit.make_label("SERVIDOR DE SALES  //  IP I PORT PÚBLICS", 14, UIKit.DIM))
-	mm_ip_input = UIKit.make_input("127.0.0.1", 64)
-	mm_ip_input.text = "127.0.0.1"
-	mm_ip_input.custom_minimum_size = Vector2(220, 42)
-	mm_port_input = UIKit.make_input("7778", 5)
-	mm_port_input.text = "7778"
-	mm_port_input.custom_minimum_size = Vector2(110, 42)
-	var mm_row := HBoxContainer.new()
-	mm_row.add_theme_constant_override("separation", 10)
-	mm_row.add_child(mm_ip_input)
-	mm_row.add_child(mm_port_input)
-	box.add_child(mm_row)
-
-	var online_btn := UIKit.make_button("EXPLORAR SALES ONLINE", Color(0.45, 1.0, 0.55))
+	var online_btn := UIKit.make_button("BUSCAR / CREAR SALAS", UIKit.CYAN)
 	online_btn.pressed.connect(_on_online_pressed)
 	box.add_child(online_btn)
 
@@ -70,26 +45,65 @@ func _ready() -> void:
 	quit_btn.pressed.connect(get_tree().quit)
 	box.add_child(quit_btn)
 
-	status_label = UIKit.make_label("2 a 6 jugadors  //  Port de joc 7777", 13, UIKit.DIM)
+	box.add_child(HSeparator.new())
+
+	# Opcions avançades (ocultes per defecte).
+	var adv_toggle := UIKit.make_button("Opcions avançades ▾", Color(0.5, 0.6, 0.7))
+	adv_toggle.custom_minimum_size = Vector2(320, 34)
+	box.add_child(adv_toggle)
+
+	advanced_box = VBoxContainer.new()
+	advanced_box.add_theme_constant_override("separation", 8)
+	advanced_box.visible = false
+	box.add_child(advanced_box)
+
+	advanced_box.add_child(UIKit.make_label("CONNEXIÓ DIRECTA  //  IP I PORT DEL HOST", 13, UIKit.DIM))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	ip_input = UIKit.make_input("127.0.0.1", 64)
+	ip_input.text = "127.0.0.1"
+	ip_input.custom_minimum_size = Vector2(220, 40)
+	port_input = UIKit.make_input("7777", 5)
+	port_input.text = "7777"
+	port_input.custom_minimum_size = Vector2(110, 40)
+	row.add_child(ip_input)
+	row.add_child(port_input)
+	advanced_box.add_child(row)
+
+	var host_btn := UIKit.make_button("CREAR SALA (DIRECTA)", UIKit.CYAN)
+	host_btn.custom_minimum_size = Vector2(320, 40)
+	host_btn.pressed.connect(_on_host_pressed)
+	advanced_box.add_child(host_btn)
+
+	var join_btn := UIKit.make_button("UNIR-SE (DIRECTA)", UIKit.MAGENTA)
+	join_btn.custom_minimum_size = Vector2(320, 40)
+	join_btn.pressed.connect(_on_join_pressed)
+	advanced_box.add_child(join_btn)
+
+	advanced_box.add_child(UIKit.make_label("SERVIDOR DE SALES", 13, UIKit.DIM))
+	mm_ip_input = UIKit.make_input("127.0.0.1", 64)
+	mm_ip_input.text = "127.0.0.1"
+	mm_ip_input.custom_minimum_size = Vector2(220, 40)
+	mm_port_input = UIKit.make_input("7778", 5)
+	mm_port_input.text = "7778"
+	mm_port_input.custom_minimum_size = Vector2(110, 40)
+	var mm_row := HBoxContainer.new()
+	mm_row.add_theme_constant_override("separation", 10)
+	mm_row.add_child(mm_ip_input)
+	mm_row.add_child(mm_port_input)
+	advanced_box.add_child(mm_row)
+
+	adv_toggle.pressed.connect(func():
+		advanced_box.visible = not advanced_box.visible
+		adv_toggle.text = "Opcions avançades ▴" if advanced_box.visible else "Opcions avançades ▾"
+	)
+
+	status_label = UIKit.make_label("2 a 6 jugadors", 13, UIKit.DIM)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(status_label)
 
 	Net.connection_error.connect(_on_connection_error)
 	Net.connected_to_lobby.connect(_on_connected_to_lobby)
-
-
-func _make_address_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	ip_input = UIKit.make_input("127.0.0.1", 64)
-	ip_input.text = "127.0.0.1"
-	ip_input.custom_minimum_size = Vector2(220, 42)
-	port_input = UIKit.make_input("7777", 5)
-	port_input.text = "7777"
-	port_input.custom_minimum_size = Vector2(110, 42)
-	row.add_child(ip_input)
-	row.add_child(port_input)
-	return row
 
 
 func _get_port() -> int:

@@ -40,6 +40,7 @@ var mm_udp: PacketPeerUDP = null
 var mm_address: String = "127.0.0.1"
 var mm_port: int = 7778
 var mm_room_name: String = ""
+var mm_room_code: String = ""
 var mm_game_port: int = DEFAULT_PORT
 var mm_room_id: int = -1
 var mm_room_registered: bool = false
@@ -50,6 +51,7 @@ var pending_join: Dictionary = {}
 const LAN_PORT: int = 7779
 var lan_udp: PacketPeerUDP = null
 var lan_broadcasting: bool = false
+var lan_room_code: String = ""
 var lan_room_name: String = ""
 var lan_game_port: int = 0
 var lan_broadcast_timer: float = 0.0
@@ -282,7 +284,7 @@ func _mm_handle(text: String) -> void:
 					var f := item.split(",")
 					if f.size() >= 4:
 						rooms.append({
-							"id": int(f[0]),
+							"code": f[0],
 							"name": f[1],
 							"ip": f[2],
 							"port": int(f[3]),
@@ -315,8 +317,9 @@ func request_rooms() -> void:
 func register_room(room_name: String, game_port: int) -> void:
 	mm_room_name = _clean_name(room_name)
 	mm_game_port = game_port
+	mm_room_code = _gen_room_code()
 	mm_heartbeat = 0.0
-	_mm_send("HOST|%s|%d" % [mm_room_name, game_port])
+	_mm_send("HOST|%s|%d|%s" % [mm_room_code, game_port, mm_room_name])
 
 
 func unregister_room() -> void:
@@ -326,8 +329,16 @@ func unregister_room() -> void:
 	mm_room_id = -1
 
 
-func request_join_room(id: int) -> void:
-	_mm_send("JOIN|%d|%s" % [id, player_name])
+func request_join_room(code: String) -> void:
+	_mm_send("JOIN|%s|%s" % [code, player_name])
+
+
+func _gen_room_code() -> String:
+	var chars := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	var s := ""
+	for i in range(6):
+		s += chars[randi() % chars.length()]
+	return s
 
 
 # --- Descobriment de sales a la LAN (UDP broadcast) ---
@@ -353,6 +364,7 @@ func stop_lan_discovery() -> void:
 func start_lan_broadcast(room_name: String, game_port: int) -> void:
 	lan_room_name = _clean_name(room_name)
 	lan_game_port = game_port
+	lan_room_code = _gen_room_code()
 	lan_broadcasting = true
 	lan_broadcast_timer = 0.0
 	if lan_udp == null:
@@ -366,7 +378,9 @@ func stop_lan_broadcast() -> void:
 func _lan_broadcast() -> void:
 	if lan_udp == null:
 		return
-	var msg := "NEON|%s|%d" % [lan_room_name, lan_game_port]
+	if lan_room_code == "":
+		lan_room_code = _gen_room_code()
+	var msg := "NEON|%s|%s|%d" % [lan_room_code, lan_room_name, lan_game_port]
 	lan_udp.set_dest_address("255.255.255.255", LAN_PORT)
 	lan_udp.put_packet(msg.to_utf8_buffer())
 
@@ -375,12 +389,14 @@ func _lan_handle(ip: String, _p: int, text: String) -> void:
 	if not text.begins_with("NEON|"):
 		return
 	var parts := text.split("|")
-	if parts.size() < 3:
+	if parts.size() < 4:
 		return
-	var name := parts[1]
-	var port := int(parts[2])
+	var code := parts[1]
+	var name := parts[2]
+	var port := int(parts[3])
 	var key := "%s:%d" % [ip, port]
 	lan_rooms[key] = {
+		"code": code,
 		"name": name,
 		"ip": ip,
 		"port": port,
@@ -389,7 +405,7 @@ func _lan_handle(ip: String, _p: int, text: String) -> void:
 	var arr: Array = []
 	for k in lan_rooms.keys():
 		var r: Dictionary = lan_rooms[k]
-		arr.append({"id": -1, "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
+		arr.append({"code": r["code"], "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
 	lan_rooms_updated.emit(arr)
 
 
@@ -404,5 +420,5 @@ func _lan_cleanup() -> void:
 		var arr: Array = []
 		for k in lan_rooms.keys():
 			var r: Dictionary = lan_rooms[k]
-			arr.append({"id": -1, "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
+			arr.append({"code": r["code"], "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
 		lan_rooms_updated.emit(arr)
