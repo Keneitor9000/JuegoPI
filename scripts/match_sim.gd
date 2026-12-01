@@ -195,11 +195,12 @@ func get_results() -> Array:
 		order.pop_back()
 
 	var results: Array = []
-	var place := order.size() + 1
+	# Primer el guanyador, després els eliminats en ordre invers (últim eliminat = 2n).
+	results.append(_make_entry(winner_id, 1))
+	var place := 2
 	for i in range(order.size() - 1, -1, -1):
 		results.append(_make_entry(int(order[i]), place))
-		place -= 1
-	results.append(_make_entry(winner_id, 1))
+		place += 1
 	return results
 
 

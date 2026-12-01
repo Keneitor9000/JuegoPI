@@ -38,6 +38,8 @@ func _ready() -> void:
 
 		for entry in results:
 			var e: Dictionary = entry
+			if int(e["place"]) == 1:
+				continue
 			var color: Color = e["color"]
 			var row := HBoxContainer.new()
 			row.add_child(UIKit.make_label("#%d" % int(e["place"]), 20, UIKit.DIM, true))
