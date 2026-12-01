@@ -22,6 +22,9 @@ signal connection_error(message: String)
 signal connected_to_lobby()
 signal peer_left(id: int)
 signal server_lost()
+signal rooms_updated(rooms: Array)
+signal matchmaker_status(message: String)
+signal room_join_ready(info: Dictionary)
 
 var player_name: String = "PLAYER"
 var host_address: String = "127.0.0.1"
@@ -31,6 +34,17 @@ var is_host: bool = false
 var my_id: int = 0
 var current_match: Dictionary = {}
 var last_results: Array = []
+
+var mm_udp: PacketPeerUDP = null
+var mm_address: String = "127.0.0.1"
+var mm_port: int = 7778
+var mm_room_name: String = ""
+var mm_game_port: int = DEFAULT_PORT
+var mm_room_id: int = -1
+var mm_room_registered: bool = false
+var mm_heartbeat: float = 0.0
+var rooms: Array = []
+var pending_join: Dictionary = {}
 
 
 func _ready() -> void:
@@ -88,6 +102,8 @@ func join_game(p_name: String, address: String, port: int) -> void:
 
 
 func leave_room() -> void:
+	unregister_room()
+	disconnect_matchmaker()
 	reset_connection()
 
 
@@ -178,3 +194,114 @@ func report_results(p_results: Array) -> void:
 func results_rpc(p_results: Array) -> void:
 	last_results = p_results
 	match_results.emit(p_results)
+
+
+# --- Servidor de sales (punt de trobada UDP) ---
+
+func connect_matchmaker(address: String, port: int) -> void:
+	disconnect_matchmaker()
+	mm_udp = PacketPeerUDP.new()
+	var err := mm_udp.bind(0)
+	var attempts := 0
+	while err == OK and (mm_udp.get_local_port() < 49152 or mm_udp.get_local_port() == DEFAULT_PORT) and attempts < 20:
+		mm_udp.close()
+		mm_udp = PacketPeerUDP.new()
+		err = mm_udp.bind(0)
+		attempts += 1
+	if err != OK:
+		mm_udp = null
+		matchmaker_status.emit("No s'ha pogut crear el socket UDP")
+		return
+	mm_udp.set_dest_address(address, port)
+	mm_address = address
+	mm_port = port
+	_mm_send("HELLO|%s" % player_name)
+	_mm_send("LIST")
+	matchmaker_status.emit("Connectat al servidor de sales %s:%d" % [address, port])
+
+
+func disconnect_matchmaker() -> void:
+	mm_room_registered = false
+	mm_room_id = -1
+	rooms.clear()
+	if mm_udp != null:
+		mm_udp.close()
+		mm_udp = null
+
+
+func _mm_send(text: String) -> void:
+	if mm_udp != null:
+		mm_udp.put_packet(text.to_utf8_buffer())
+
+
+func _process(_delta: float) -> void:
+	if mm_udp == null:
+		return
+	while mm_udp.get_available_packet_count() > 0:
+		_mm_handle(mm_udp.get_packet().get_string_from_utf8().strip_edges())
+
+	if mm_room_registered:
+		mm_heartbeat += _delta
+		if mm_heartbeat >= 5.0:
+			mm_heartbeat = 0.0
+			_mm_send("HOST|%s|%d" % [mm_room_name, mm_game_port])
+
+
+func _mm_handle(text: String) -> void:
+	var parts := text.split("|")
+	if parts.is_empty():
+		return
+	match parts[0]:
+		"ROOMS":
+			rooms.clear()
+			if parts.size() > 1 and not parts[1].is_empty():
+				for item in parts[1].split(";"):
+					var f := item.split(",")
+					if f.size() >= 4:
+						rooms.append({
+							"id": int(f[0]),
+							"name": f[1],
+							"ip": f[2],
+							"port": int(f[3]),
+						})
+			rooms_updated.emit(rooms)
+		"REGISTERED":
+			if parts.size() > 1:
+				mm_room_id = int(parts[1])
+				mm_room_registered = true
+				matchmaker_status.emit("Sala publicada (id %d)" % mm_room_id)
+		"JOIN_OK":
+			if parts.size() >= 3:
+				pending_join = {
+					"ip": parts[1],
+					"port": int(parts[2]),
+					"name": parts[3] if parts.size() > 3 else "HOST",
+				}
+				room_join_ready.emit(pending_join)
+		"INCOMING":
+			matchmaker_status.emit("Un jugador s'està unint a la sala")
+		"ERROR":
+			if parts.size() > 1:
+				matchmaker_status.emit("ERROR: " + parts[1])
+
+
+func request_rooms() -> void:
+	_mm_send("LIST")
+
+
+func register_room(room_name: String, game_port: int) -> void:
+	mm_room_name = _clean_name(room_name)
+	mm_game_port = game_port
+	mm_heartbeat = 0.0
+	_mm_send("HOST|%s|%d" % [mm_room_name, game_port])
+
+
+func unregister_room() -> void:
+	if mm_room_registered:
+		_mm_send("LEAVE")
+	mm_room_registered = false
+	mm_room_id = -1
+
+
+func request_join_room(id: int) -> void:
+	_mm_send("JOIN|%d|%s" % [id, player_name])

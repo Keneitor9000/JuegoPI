@@ -103,6 +103,7 @@ func _on_quit_pressed() -> void:
 
 
 func _on_match_started() -> void:
+	Net.unregister_room()
 	get_tree().change_scene_to_file("res://scenes/Game.tscn")
 
 

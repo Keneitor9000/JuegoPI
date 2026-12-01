@@ -30,6 +30,8 @@ var end_timer: float = 0.0
 var ended: bool = false
 var results_sent: bool = false
 var feed_timer: float = 0.0
+var ready_retry: float = 0.0
+var wait_ready: float = 0.0
 
 var effects: Node2D
 var feed_label: Label
@@ -170,7 +172,10 @@ func _physics_process(delta: float) -> void:
 	if is_host:
 		inputs[my_id] = local_steer
 		if ready_peers.size() < player_names.size():
-			return
+			wait_ready += delta
+			if wait_ready < 5.0:
+				return
+		wait_ready = 0.0
 		tick_acc += delta
 		var step := 1.0 / TICK_HZ
 		while tick_acc >= step:
@@ -188,6 +193,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		if Net.my_id == 0:
 			return
+		ready_retry += delta
+		if targets.is_empty() and ready_retry >= 1.0:
+			ready_retry = 0.0
+			announce_ready.rpc_id(1)
 		input_acc += delta
 		if input_acc >= 1.0 / INPUT_HZ:
 			input_acc = 0.0

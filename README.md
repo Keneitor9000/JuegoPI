@@ -74,6 +74,34 @@ scripts/
 assets/fonts/     Orbitron i Rajdhani (Google Fonts, llicència OFL)
 ```
 
+## Servidor de sales (matchmaking)
+
+Per jugar entre xarxes diferents sense servidor de joc dedicat, hi ha un petit
+servidor de trobada UDP (`lobby_server.gd`):
+
+```
+Godot --headless --path <projecte> res://scenes/LobbyServer.tscn -- --port=7778
+```
+
+- L'amfitrió registra la seva sala al servidor; el servidor detecta la seva IP
+  pública i la comparteix amb els clients.
+- Els clients veuen la llista de sales i s'uneixen amb un clic, sense escriure
+  la IP del host.
+- El servidor **no** simula la partida ni fa de relay: el joc segueix sent P2P
+  entre l'amfitrió i els clients. Cal que l'amfitrió tingui el port de joc
+  (7777 UDP) obert, o usar una VPN (Tailscale/ZeroTier) si el NAT és simètric.
+- El servidor de sales mateix només necessita un port UDP (7778) obert.
+
+## Compartir el joc amb companys
+
+- **Codi font**: comprimeix la carpeta del projecte; el company l'obre amb Godot 4.7.
+- **Executable**: exporta un build (Windows/Linux/macOS) des de l'editor
+  (*Project → Export*). El company només executa el `.exe`.
+- Per provar online: algú ha d'executar el servidor de sales en una IP pública
+  (o tots s'uneixen a la mateixa VPN) i compartir aquesta IP una sola vegada.
+- Per provar en local: dues instàncies al mateix PC amb `127.0.0.1`, o diversos
+  PCs a la mateixa LAN amb la IP local que mostra la sala.
+
 ## Notes tècniques
 
 - El *glow* es fa amb línies semitransparent superposades perquè funcioni
