@@ -65,7 +65,10 @@ func _ready() -> void:
 
 
 func _on_replay_pressed() -> void:
-	Net.request_start_match()
+	if Net.bot_match_count > 0:
+		Net.start_bot_match(Net.bot_match_count)
+	else:
+		Net.request_start_match()
 
 
 func _on_menu_pressed() -> void:

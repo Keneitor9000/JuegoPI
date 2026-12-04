@@ -171,7 +171,13 @@ func _physics_process(delta: float) -> void:
 
 	if is_host:
 		inputs[my_id] = local_steer
-		if ready_peers.size() < player_names.size():
+		# Espera només als humans (el host i els clients); els bots actuen sols.
+		var expected_ready := 0
+		for id in player_names.keys():
+			var info: Dictionary = match_data.get("players", {})[id]
+			if not bool(info.get("bot", false)):
+				expected_ready += 1
+		if ready_peers.size() < maxi(expected_ready, 1):
 			wait_ready += delta
 			if wait_ready < 5.0:
 				return

@@ -10,6 +10,7 @@ var mm_port_input: LineEdit
 var status_label: Label
 var advanced_box: VBoxContainer
 var bot_count_input: LineEdit
+var _skip_lobby := false
 
 
 func _ready() -> void:
@@ -157,8 +158,11 @@ func _on_bot_pressed() -> void:
 	if n > 4:
 		n = 4
 	status_label.text = "Creant partida amb %d bots..." % n
+	_skip_lobby = true
 	Net.host_game(name_input.text, 7777)
+	_skip_lobby = false
 	Net.start_bot_match(n)
+	get_tree().change_scene_to_file("res://scenes/Game.tscn")
 
 
 func _on_connection_error(message: String) -> void:
@@ -166,4 +170,8 @@ func _on_connection_error(message: String) -> void:
 
 
 func _on_connected_to_lobby() -> void:
+	if _skip_lobby:
+		# Partida amb bots: anem directament a la partida, no a la sala.
+		_skip_lobby = false
+		return
 	get_tree().change_scene_to_file("res://scenes/Lobby.tscn")

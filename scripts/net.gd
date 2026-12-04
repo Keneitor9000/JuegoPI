@@ -35,6 +35,7 @@ var is_host: bool = false
 var my_id: int = 0
 var current_match: Dictionary = {}
 var last_results: Array = []
+var bot_match_count: int = 0
 
 var mm_udp: PacketPeerUDP = null
 var mm_address: String = "127.0.0.1"
@@ -191,6 +192,7 @@ func request_start_match() -> void:
 
 
 func start_bot_match(bot_count: int) -> void:
+	bot_match_count = clampi(int(bot_count), 1, 4)
 	var pdata := {}
 	pdata[1] = {"name": player_name, "color": COLORS[0], "bot": false}
 	for i in range(1, bot_count + 1):

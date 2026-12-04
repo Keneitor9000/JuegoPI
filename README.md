@@ -2,7 +2,8 @@
 
 Joc de motos de llum inspirat en Tron, fet amb **Godot 4.7** (2D, renderer
 *GL Compatibility*). Aquesta versió inclou menú, sala d'espera i partides
-multijugador de 2 a 6 jugadors en xarxa local (ENet).
+multijugador de 2 a 6 jugadors en xarxa local (ENet), així com un mode
+**1 jugador amb bots**.
 
 **Repositori:** https://github.com/Keneitor9000/JuegoPI
 
@@ -10,6 +11,15 @@ multijugador de 2 a 6 jugadors en xarxa local (ENet).
 
 Obre `project.godot` amb Godot 4.7 i prem **F5**. L'escena arrencadora és
 `scenes/MainMenu.tscn`.
+
+### Mode 1 jugador (bots)
+
+1. A l'escena inicial, introdueix el teu nom.
+2. Al desplegable de bots (1 a 4) tria la quantitat.
+3. Pulsa **PARTIDA 1 JUGADOR (BOTS)**.
+4. La partida comença immediatament: el teu personatge (HOST) contra N bots
+   amb IA (eviten parets, obstacles i esteles). Pots tornar a jugar amb
+   **JUGAR DE NOU** des de les Resultats.
 
 ### Crear una sala
 

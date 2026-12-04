@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Net="*res://scripts/net.gd"
 
+
 [display]
 
 window/size/viewport_width=1280
