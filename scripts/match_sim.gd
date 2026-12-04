@@ -7,6 +7,7 @@ extends RefCounted
 const SPEED: float = 320.0
 const TURN: float = 6.0
 const HIT_RADIUS: float = 6.0
+const BOT_LOOKAHEAD: float = 96.0
 
 var players: Array = []
 var elimination_order: Array = []
@@ -112,12 +113,24 @@ func _safe_for(pos: Vector2, self_id: int, my_trail: PackedVector2Array) -> bool
 func bot_steer(p: Dictionary, delta: float) -> float:
 	var pos: Vector2 = p["pos"]
 	var base: Vector2 = p["dir"]
+	var best_steer := 0.0
+	var best_run := -1.0
 	for steer in [-1.0, 0.0, 1.0]:
 		var nd: Vector2 = base.rotated(steer * TURN * delta).normalized()
-		var np: Vector2 = pos + nd * SPEED * delta
-		if _safe_for(np, p["id"], p["trail"]):
-			return steer
-	return 0.0
+		# Mirada proactiva: recorrem la trajectòria de cada opció i agafem la
+		# que manté la trajectòria lliure per davant (lookahead).
+		var run := 0.0
+		var safe := true
+		while run <= BOT_LOOKAHEAD:
+			if _safe_for(pos + nd * run, p["id"], p["trail"]):
+				run += SPEED * delta
+			else:
+				safe = false
+				break
+		if safe and run > best_run:
+			best_run = run
+			best_steer = steer
+	return best_steer
 
 
 func _hits_trail(pos: Vector2, pts: PackedVector2Array, is_own: bool) -> bool:
