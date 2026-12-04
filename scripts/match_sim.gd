@@ -115,7 +115,8 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 	var base: Vector2 = p["dir"]
 	var best_steer := 0.0
 	var best_run := -1.0
-	for steer in [-1.0, 0.0, 1.0]:
+	var cands := [-1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 1.0]
+	for steer in cands:
 		var nd: Vector2 = base.rotated(steer * TURN * delta).normalized()
 		# Mirada proactiva: recorrem la trajectòria de cada opció i agafem la
 		# que manté la trajectòria lliure per davant (lookahead).
