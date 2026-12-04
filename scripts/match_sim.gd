@@ -113,7 +113,17 @@ func _safe_for(pos: Vector2, self_id: int, my_trail: PackedVector2Array) -> bool
 func bot_steer(p: Dictionary, delta: float) -> float:
 	var pos: Vector2 = p["pos"]
 	var base: Vector2 = p["dir"]
-	var best_steer := 0.0
+	# Objectiu propi per bot: una "meta" diferent de la posició actual per no
+	# repetir el mateix patró i conduir cap una zona lliure.
+	var meta_ang := float(p["id"]) * TAU * 2.3
+	var target: Vector2 = p["pos"] + p["dir"] * 900.0 + Vector2(cos(meta_ang) * 260.0, sin(meta_ang) * 260.0)
+	var to_target: Vector2 = target - pos
+	var desired: Vector2 = to_target.normalized()
+	var diff: float = absf(atan2(desired.y, desired.x) - atan2(base.y, base.x))
+	if diff > PI:
+		diff = TAU - diff
+	var steer_desired := clampf(diff / TURN, -1.0, 1.0)
+	var best_steer := clampf(steer_desired, -1.0, 1.0)
 	var best_run := -1.0
 	var cands := [-1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 1.0]
 	for steer in cands:
