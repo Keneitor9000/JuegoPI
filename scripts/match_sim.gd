@@ -148,8 +148,9 @@ func _hits_trail(pos: Vector2, pts: PackedVector2Array, is_own: bool) -> bool:
 	var n := pts.size()
 	if n < 4:
 		return false
-	var skip := 5 if is_own else 0
-	var limit := n - skip
+	# Per la pròpia estela no comprovem el darrer segment (acaba a la posició
+	# actual) per evitar autocol·lisió; per a les altres sí que cal tota.
+	var limit := n - 1 if is_own else n
 	var i := 0
 	while i < limit - 1:
 		var a: Vector2 = pts[i]
