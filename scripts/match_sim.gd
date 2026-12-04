@@ -122,7 +122,7 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 		var run := 0.0
 		var safe := true
 		while run <= BOT_LOOKAHEAD:
-			if _safe_for(pos + nd * run, p["id"], p["trail"]):
+			if not _safe_for(pos + nd * run, p["id"], p["trail"]):
 				run += SPEED * delta
 			else:
 				safe = false
