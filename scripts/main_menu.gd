@@ -9,6 +9,7 @@ var mm_ip_input: LineEdit
 var mm_port_input: LineEdit
 var status_label: Label
 var advanced_box: VBoxContainer
+var bot_count_input: LineEdit
 
 
 func _ready() -> void:
@@ -39,6 +40,20 @@ func _ready() -> void:
 	var online_btn := UIKit.make_button("BUSCAR / CREAR SALAS", UIKit.CYAN)
 	online_btn.pressed.connect(_on_online_pressed)
 	box.add_child(online_btn)
+
+	var bot_count_label := UIKit.make_label("BOTES  //  JUGADORS TOTALS", 14, UIKit.DIM)
+	bot_count_input = UIKit.make_input("2", 12)
+	bot_count_input.text = "2"
+	bot_count_input.custom_minimum_size = Vector2(80, 40)
+	var bot_row := HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 10)
+	bot_row.add_child(bot_count_label)
+	bot_row.add_child(bot_count_input)
+	box.add_child(bot_row)
+
+	var bot_btn := UIKit.make_button("PARTIDA 1 JUGADOR (BOTS)", Color(0.45, 1.0, 0.55))
+	bot_btn.pressed.connect(_on_bot_pressed)
+	box.add_child(bot_btn)
 
 	var quit_btn := UIKit.make_button("SORTIR", Color(0.55, 0.65, 0.75))
 	quit_btn.custom_minimum_size = Vector2(320, 38)
@@ -131,6 +146,19 @@ func _on_online_pressed() -> void:
 	status_label.text = "CONNECTANT AMB EL SERVIDOR DE SALES..."
 	Net.connect_matchmaker(mm_ip_input.text.strip_edges(), p)
 	get_tree().change_scene_to_file("res://scenes/OnlineLobby.tscn")
+
+
+func _on_bot_pressed() -> void:
+	var n := 2
+	if bot_count_input != null:
+		n = int(bot_count_input.text.strip_edges().to_int())
+	if n < 1:
+		n = 1
+	if n > 4:
+		n = 4
+	status_label.text = "Creant partida amb %d bots..." % n
+	Net.host_game(name_input.text, 7777)
+	Net.start_bot_match(n)
 
 
 func _on_connection_error(message: String) -> void:

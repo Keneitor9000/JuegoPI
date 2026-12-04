@@ -46,6 +46,7 @@ func setup(match_data: Dictionary) -> void:
 			"dir": dir,
 			"alive": true,
 			"reason": "",
+			"bot": info.get("bot", false),
 			"trail": PackedVector2Array([pos]),
 			"since": 0.0,
 		})
@@ -55,7 +56,11 @@ func tick(delta: float, inputs: Dictionary) -> void:
 	for p in players:
 		if not p["alive"]:
 			continue
-		var steer := clampf(float(inputs.get(p["id"], 0.0)), -1.0, 1.0)
+		var steer: float = 0.0
+		if bool(p.get("bot", false)):
+			steer = bot_steer(p, delta)
+		else:
+			steer = clampf(float(inputs.get(p["id"], 0.0)), -1.0, 1.0)
 		if steer != 0.0:
 			var dir: Vector2 = p["dir"]
 			p["dir"] = dir.rotated(steer * TURN * delta).normalized()
@@ -84,7 +89,10 @@ func tick(delta: float, inputs: Dictionary) -> void:
 
 
 func _check(p: Dictionary) -> bool:
-	var pos: Vector2 = p["pos"]
+	return _safe_for(p["pos"], p["id"], p["trail"])
+
+
+func _safe_for(pos: Vector2, self_id: int, my_trail: PackedVector2Array) -> bool:
 	var r := HIT_RADIUS
 	if pos.x < bounds.position.x + r or pos.x > bounds.end.x - r:
 		return true
@@ -96,9 +104,20 @@ func _check(p: Dictionary) -> bool:
 	# Les esteles romanen letals després de l'eliminació del seu propietari.
 	for other in players:
 		var tr: PackedVector2Array = other["trail"]
-		if _hits_trail(pos, tr, other["id"] == p["id"]):
+		if _hits_trail(pos, tr, other["id"] == self_id):
 			return true
 	return false
+
+
+func bot_steer(p: Dictionary, delta: float) -> float:
+	var pos: Vector2 = p["pos"]
+	var base: Vector2 = p["dir"]
+	for steer in [-1.0, 0.0, 1.0]:
+		var nd: Vector2 = base.rotated(steer * TURN * delta).normalized()
+		var np: Vector2 = pos + nd * SPEED * delta
+		if _safe_for(np, p["id"], p["trail"]):
+			return steer
+	return 0.0
 
 
 func _hits_trail(pos: Vector2, pts: PackedVector2Array, is_own: bool) -> bool:

@@ -190,6 +190,22 @@ func request_start_match() -> void:
 	start_match_rpc.rpc(current_match)
 
 
+func start_bot_match(bot_count: int) -> void:
+	var pdata := {}
+	pdata[1] = {"name": player_name, "color": COLORS[0], "bot": false}
+	for i in range(1, bot_count + 1):
+		pdata[i + 1] = {
+			"name": "BOT-%d" % i,
+			"color": COLORS[(i + 1) % COLORS.size()],
+			"bot": true,
+		}
+	current_match = {
+		"players": pdata,
+		"host_id": 1,
+	}
+	start_match_rpc.rpc(current_match)
+
+
 @rpc("call_local", "reliable")
 func start_match_rpc(p_match: Dictionary) -> void:
 	current_match = p_match
