@@ -130,13 +130,11 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 		# Mirada proactiva: recorrem la trajectòria de cada opció i agafem la
 		# que manté la trajectòria lliure per davant (lookahead).
 		var run := 0.0
-		var free := true
 		while run <= BOT_LOOKAHEAD:
 			if _safe_for(pos + nd * run, p["id"], p["trail"]):
-				free = false
 				break
 			run += SPEED * delta
-		if free and run > best_run:
+		if run > best_run:
 			best_run = run
 			best_steer = steer
 	return best_steer
