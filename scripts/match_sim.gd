@@ -38,7 +38,7 @@ func setup(match_data: Dictionary) -> void:
 		var info: Dictionary = pdata[id]
 		var a := TAU * float(i) / float(maxi(n, 1)) - PI * 0.5
 		var pos := center + Vector2.from_angle(a) * radius
-		var dir := Vector2.from_angle(a + PI * 0.5)
+		var dir := snap_quarter(Vector2.from_angle(a + PI * 0.5))
 		players.append({
 			"id": id,
 			"name": info.get("name", "PLAYER"),
@@ -64,7 +64,7 @@ func tick(delta: float, inputs: Dictionary) -> void:
 			steer = clampf(float(inputs.get(p["id"], 0.0)), -1.0, 1.0)
 		if steer != 0.0:
 			var dir: Vector2 = p["dir"]
-			p["dir"] = dir.rotated(steer * TURN * delta).normalized()
+			p["dir"] = snap_quarter(dir.rotated(steer * TURN * delta))
 		var pos: Vector2 = p["pos"]
 		var dir2: Vector2 = p["dir"]
 		pos += dir2 * SPEED * delta
@@ -110,6 +110,13 @@ func _safe_for(pos: Vector2, self_id: int, my_trail: PackedVector2Array) -> bool
 	return false
 
 
+func snap_quarter(d: Vector2) -> Vector2:
+	var a: float = d.angle()
+	var turns: int = round(a / (PI / 2.0))
+	var na: float = turns * PI / 2.0
+	return Vector2(cos(na), sin(na))
+
+
 func bot_steer(p: Dictionary, delta: float) -> float:
 	var pos: Vector2 = p["pos"]
 	var base: Vector2 = p["dir"]
@@ -126,7 +133,7 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 	var best_run := -1.0
 	var cands := [-1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 1.0]
 	for steer in cands:
-		var nd: Vector2 = base.rotated(steer * TURN * delta).normalized()
+		var nd: Vector2 = snap_quarter(base.rotated(steer * TURN * delta))
 		# Mirada proactiva: recorrem la trajectòria de cada opció i agafem la
 		# que manté la trajectòria lliure per davant (lookahead).
 		var run := 0.0
