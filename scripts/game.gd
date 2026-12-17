@@ -267,20 +267,16 @@ func _update_hud(force: bool = false) -> void:
 
 
 func apply_snapshot(snap: Dictionary) -> void:
-	for s in snap.get("states", []):
+	for s in snap["states"]:
 		var id: int = int(s["id"])
 		var pos := Vector2(float(s["x"]), float(s["y"]))
 		var angle := float(s["a"])
 		var alive := bool(s["alive"])
-		_ensure_player_nodes(id)
 		targets[id] = {"pos": pos, "angle": angle, "alive": alive}
 		if not states.has(id):
 			states[id] = {"pos": pos, "angle": angle, "alive": alive}
 		if not alive:
 			states[id]["alive"] = false
-		# fallback robust: assegurar que la estela segueix la moto
-		if alive and trail_nodes.has(id):
-			trail_nodes[id].add_point(pos)
 
 	var points = snap.get("points", {})
 	if typeof(points) == TYPE_DICTIONARY:
@@ -292,9 +288,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 			if typeof(arr) != TYPE_ARRAY:
 				continue
 			for p in arr:
-				var pt := _to_vec2(p)
-				if pt != null:
-					trail_nodes[id].add_point(pt)
+				trail_nodes[id].add_point(Vector2(float(p["x"]), float(p["y"])))
 
 	for d in snap.get("deaths", []):
 		_on_death(d)
@@ -317,36 +311,6 @@ func _to_vec2(v):
 	if typeof(v) == TYPE_DICTIONARY:
 		return Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
 	return null
-
-
-func _ensure_player_nodes(id: int) -> void:
-	if trail_nodes.has(id) and bike_nodes.has(id):
-		return
-	var color := Color.WHITE
-	var pname := "PLAYER"
-	var pdata: Dictionary = match_data.get("players", {})
-	if pdata.has(id):
-		var info: Dictionary = pdata[id]
-		color = _to_color(info.get("color", Color.WHITE))
-		pname = str(info.get("name", "PLAYER"))
-	else:
-		# intentar trobar per string key
-		for k in pdata.keys():
-			if int(str(k)) == id:
-				var info2: Dictionary = pdata[k]
-				color = _to_color(info2.get("color", Color.WHITE))
-				pname = str(info2.get("name", "PLAYER"))
-				break
-	if not trail_nodes.has(id):
-		var tr := Trail.new(color)
-		add_child(tr)
-		trail_nodes[id] = tr
-	if not bike_nodes.has(id):
-		var b := Bike.new()
-		b.setup_network(color)
-		add_child(b)
-		bike_nodes[id] = b
-		player_names[id] = pname
 
 
 func _to_color(v) -> Color:
