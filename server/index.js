@@ -41,12 +41,12 @@ function send(ws, obj) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
 }
 
-function roomStatePayload(room, forId) {
+function roomStatePayload(room) {
   const players = {};
   for (const [pid, p] of room.players.entries()) {
     players[String(pid)] = { name: p.name, color: p.color };
   }
-  return { type: 'room_state', code: room.code, room_name: room.name, leader: room.leader, you: forId, players };
+  return { type: 'room_state', code: room.code, room_name: room.name, leader: room.leader, players };
 }
 
 function broadcastRoom(room, obj) {
@@ -57,10 +57,7 @@ function broadcastRoom(room, obj) {
 }
 
 function broadcastRoomState(room) {
-  for (const [pid] of room.players.entries()) {
-    const c = findClientById(pid);
-    if (c) send(c.ws, roomStatePayload(room, pid));
-  }
+  broadcastRoom(room, roomStatePayload(room));
 }
 
 function findClientById(id) {
