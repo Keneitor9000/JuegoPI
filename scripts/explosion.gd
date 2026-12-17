@@ -13,7 +13,7 @@ func _init(p_pos: Vector2, p_color: Color) -> void:
 	position = p_pos
 	color = p_color
 	z_index = 12
-	for i in range(34):
+	for i in range(12):
 		var a := randf() * TAU
 		var s := randf_range(70.0, 300.0)
 		sparks.append({
