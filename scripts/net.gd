@@ -188,7 +188,7 @@ func _handle_server_msg(msg: Dictionary) -> void:
 			last_snapshot = snap
 			snapshot_received.emit(snap)
 		"results":
-			last_results = msg.get("results", [])
+			last_results = _normalize_results(msg.get("results", []))
 			match_results.emit(last_results)
 
 
@@ -205,6 +205,22 @@ func _normalize_players(raw) -> Dictionary:
 			if typeof(item) == TYPE_DICTIONARY:
 				var id := int(item.get("id", 0))
 				out[id] = {"name": str(item.get("name", "PLAYER")), "color": _color_from(item.get("color"))}
+	return out
+
+
+func _normalize_results(raw) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for item in raw:
+		if typeof(item) == TYPE_DICTIONARY:
+			out.append({
+				"id": int(item.get("id", 0)),
+				"name": str(item.get("name", "?")),
+				"color": _color_from(item.get("color")),
+				"place": int(item.get("place", 0)),
+				"reason": str(item.get("reason", "")),
+			})
 	return out
 
 

@@ -267,9 +267,9 @@ func _update_hud(force: bool = false) -> void:
 
 
 func apply_snapshot(snap: Dictionary) -> void:
-	for s in snap["states"]:
-		var id: int = s["id"]
-		var pos := Vector2(s["x"], s["y"])
+	for s in snap.get("states", []):
+		var id: int = int(s["id"])
+		var pos := Vector2(float(s["x"]), float(s["y"]))
 		var angle := float(s["a"])
 		var alive := bool(s["alive"])
 		targets[id] = {"pos": pos, "angle": angle, "alive": alive}
@@ -278,21 +278,51 @@ func apply_snapshot(snap: Dictionary) -> void:
 		if not alive:
 			states[id]["alive"] = false
 
-	var points: Dictionary = snap["points"]
-	for id in points.keys():
-		var arr: Array = points[id]
-		for p in arr:
-			trail_nodes[id].add_point(p)
+	var points = snap.get("points", {})
+	if typeof(points) == TYPE_DICTIONARY:
+		for key in points.keys():
+			var id := int(str(key))
+			if not trail_nodes.has(id):
+				continue
+			var arr = points[key]
+			if typeof(arr) != TYPE_ARRAY:
+				continue
+			for p in arr:
+				var pt := _to_vec2(p)
+				if pt != null:
+					trail_nodes[id].add_point(pt)
 
-	for d in snap["deaths"]:
+	for d in snap.get("deaths", []):
 		_on_death(d)
 
 
 func _on_death(d: Dictionary) -> void:
-	effects.add_child(Explosion.new(d["pos"], d["color"]))
-	feed_label.text = "%s  ELIMINAT  //  %s" % [d["name"], d["reason"]]
+	var pos := _to_vec2(d.get("pos", Vector2.ZERO))
+	if pos == null:
+		pos = Vector2.ZERO
+	var col := _to_color(d.get("color", Color.WHITE))
+	effects.add_child(Explosion.new(pos, col))
+	feed_label.text = "%s  ELIMINAT  //  %s" % [str(d.get("name", "?")), str(d.get("reason", ""))]
 	feed_timer = 2.0
 	_update_hud()
+
+
+func _to_vec2(v):
+	if typeof(v) == TYPE_VECTOR2:
+		return v
+	if typeof(v) == TYPE_DICTIONARY:
+		return Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
+	return null
+
+
+func _to_color(v) -> Color:
+	if typeof(v) == TYPE_COLOR:
+		return v
+	if typeof(v) == TYPE_STRING:
+		return Color.html(v)
+	if typeof(v) == TYPE_DICTIONARY:
+		return Color(float(v.get("r", 1)), float(v.get("g", 1)), float(v.get("b", 1)), float(v.get("a", 1)))
+	return Color.WHITE
 
 
 @rpc("any_peer", "call_local", "reliable")
