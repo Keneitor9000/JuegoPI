@@ -168,6 +168,16 @@ function handleMessage(ws, msg) {
     return;
   }
 
+  if (type === 'list_rooms') {
+    const list = [];
+    for (const room of rooms.values()) {
+      if (room.started) continue;
+      list.push({ code: room.code, name: room.name, players: room.players.size });
+    }
+    send(ws, { type: 'rooms_list', rooms: list });
+    return;
+  }
+
   if (type === 'input') {
     const room = rooms.get(client.roomCode);
     if (!room || !room.match || room.match.ended) return;
