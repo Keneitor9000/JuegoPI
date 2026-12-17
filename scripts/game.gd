@@ -272,6 +272,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 		var pos := Vector2(float(s["x"]), float(s["y"]))
 		var angle := float(s["a"])
 		var alive := bool(s["alive"])
+		_ensure_player_nodes(id)
 		targets[id] = {"pos": pos, "angle": angle, "alive": alive}
 		if not states.has(id):
 			states[id] = {"pos": pos, "angle": angle, "alive": alive}
@@ -316,6 +317,36 @@ func _to_vec2(v):
 	if typeof(v) == TYPE_DICTIONARY:
 		return Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
 	return null
+
+
+func _ensure_player_nodes(id: int) -> void:
+	if trail_nodes.has(id) and bike_nodes.has(id):
+		return
+	var color := Color.WHITE
+	var pname := "PLAYER"
+	var pdata: Dictionary = match_data.get("players", {})
+	if pdata.has(id):
+		var info: Dictionary = pdata[id]
+		color = _to_color(info.get("color", Color.WHITE))
+		pname = str(info.get("name", "PLAYER"))
+	else:
+		# intentar trobar per string key
+		for k in pdata.keys():
+			if int(str(k)) == id:
+				var info2: Dictionary = pdata[k]
+				color = _to_color(info2.get("color", Color.WHITE))
+				pname = str(info2.get("name", "PLAYER"))
+				break
+	if not trail_nodes.has(id):
+		var tr := Trail.new(color)
+		add_child(tr)
+		trail_nodes[id] = tr
+	if not bike_nodes.has(id):
+		var b := Bike.new()
+		b.setup_network(color)
+		add_child(b)
+		bike_nodes[id] = b
+		player_names[id] = pname
 
 
 func _to_color(v) -> Color:

@@ -114,6 +114,7 @@ func _poll_ws() -> void:
 			_ws_connecting = false
 			matchmaker_status.emit("Connectat al servidor")
 			_send({"type": "hello", "name": player_name})
+			_send({"type": "list_rooms"})
 			# accions pendents
 			if _pending_create_room_name != "":
 				var rn := _pending_create_room_name
@@ -190,6 +191,9 @@ func _handle_server_msg(msg: Dictionary) -> void:
 		"results":
 			last_results = _normalize_results(msg.get("results", []))
 			match_results.emit(last_results)
+		"rooms_list":
+			rooms = msg.get("rooms", [])
+			rooms_updated.emit(rooms)
 
 
 func _normalize_players(raw) -> Dictionary:
@@ -378,6 +382,7 @@ func connect_matchmaker(_address: String, _port: int) -> void:
 func disconnect_matchmaker() -> void:
 	pass
 func request_rooms() -> void:
-	pass
+	if _ws_connected:
+		_send({"type": "list_rooms"})
 func request_join_room(code: String) -> void:
 	join_online_room(player_name, code)
