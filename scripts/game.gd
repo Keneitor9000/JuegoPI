@@ -54,8 +54,8 @@ func _ready() -> void:
 	var pdata: Dictionary = match_data.get("players", {})
 	for id in pdata.keys():
 		var info: Dictionary = pdata[id]
-		var color: Color = info["color"]
-		player_names[id] = info["name"]
+		var color: Color = _to_color(info.get("color", Color.WHITE))
+		player_names[id] = str(info.get("name", "PLAYER"))
 
 		var tr := Trail.new(color)
 		add_child(tr)
@@ -144,8 +144,13 @@ func _build_hud() -> void:
 
 func pdata_color(id: int) -> Color:
 	var pdata: Dictionary = match_data.get("players", {})
+	if not pdata.has(id):
+		for k in pdata.keys():
+			if int(str(k)) == int(id):
+				return _to_color(pdata[k].get("color", Color.WHITE))
+		return Color.WHITE
 	var info: Dictionary = pdata[id]
-	return info["color"]
+	return _to_color(info.get("color", Color.WHITE))
 
 
 func _read_input() -> float:
@@ -267,16 +272,22 @@ func _update_hud(force: bool = false) -> void:
 
 
 func apply_snapshot(snap: Dictionary) -> void:
-	for s in snap["states"]:
-		var id: int = int(s["id"])
-		var pos := Vector2(float(s["x"]), float(s["y"]))
-		var angle := float(s["a"])
-		var alive := bool(s["alive"])
-		targets[id] = {"pos": pos, "angle": angle, "alive": alive}
-		if not states.has(id):
-			states[id] = {"pos": pos, "angle": angle, "alive": alive}
-		if not alive:
-			states[id]["alive"] = false
+	if typeof(snap) != TYPE_DICTIONARY:
+		return
+	var states_arr = snap.get("states", [])
+	if typeof(states_arr) == TYPE_ARRAY:
+		for s in states_arr:
+			if typeof(s) != TYPE_DICTIONARY:
+				continue
+			var id: int = int(s.get("id", 0))
+			var pos := Vector2(float(s.get("x", 0)), float(s.get("y", 0)))
+			var angle := float(s.get("a", 0))
+			var alive := bool(s.get("alive", false))
+			targets[id] = {"pos": pos, "angle": angle, "alive": alive}
+			if not states.has(id):
+				states[id] = {"pos": pos, "angle": angle, "alive": alive}
+			if not alive:
+				states[id]["alive"] = false
 
 	var points = snap.get("points", {})
 	if typeof(points) == TYPE_DICTIONARY:
@@ -288,10 +299,15 @@ func apply_snapshot(snap: Dictionary) -> void:
 			if typeof(arr) != TYPE_ARRAY:
 				continue
 			for p in arr:
-				trail_nodes[id].add_point(Vector2(float(p["x"]), float(p["y"])))
+				var pt := _to_vec2(p)
+				if pt != null:
+					trail_nodes[id].add_point(pt)
 
-	for d in snap.get("deaths", []):
-		_on_death(d)
+	var deaths_arr = snap.get("deaths", [])
+	if typeof(deaths_arr) == TYPE_ARRAY:
+		for d in deaths_arr:
+			if typeof(d) == TYPE_DICTIONARY:
+				_on_death(d)
 
 
 func _on_death(d: Dictionary) -> void:
