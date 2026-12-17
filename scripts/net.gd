@@ -160,13 +160,16 @@ func _handle_server_msg(msg: Dictionary) -> void:
 		"hello_ack":
 			my_id = int(msg.get("id", 0))
 		"room_state":
+			var you := int(msg.get("you", 0))
+			if you != 0:
+				my_id = you
 			current_room_code = str(msg.get("code", ""))
 			current_room_name = str(msg.get("room_name", ""))
 			lan_room_code = current_room_code
 			mm_room_code = current_room_code
 			players = _normalize_players(msg.get("players", {}))
 			var leader_id := int(msg.get("leader", 0))
-			is_leader = (leader_id == my_id)
+			is_leader = (leader_id != 0 and leader_id == my_id)
 			is_host = false
 			players_updated.emit()
 			connected_to_lobby.emit()
