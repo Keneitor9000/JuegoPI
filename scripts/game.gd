@@ -277,6 +277,9 @@ func apply_snapshot(snap: Dictionary) -> void:
 			states[id] = {"pos": pos, "angle": angle, "alive": alive}
 		if not alive:
 			states[id]["alive"] = false
+		# fallback robust: assegurar que la estela segueix la moto
+		if alive and trail_nodes.has(id):
+			trail_nodes[id].add_point(pos)
 
 	var points = snap.get("points", {})
 	if typeof(points) == TYPE_DICTIONARY:
