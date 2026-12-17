@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: neon-riders
+    name: game
     runtime: docker
     plan: free
     healthCheckPath: /health
