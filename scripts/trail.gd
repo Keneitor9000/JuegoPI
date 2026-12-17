@@ -42,5 +42,3 @@ func _draw() -> void:
 	draw_polyline(points, Color(r, g, b, 0.045), 34.0, true)
 	draw_polyline(points, Color(r, g, b, 0.10), 18.0, true)
 	draw_polyline(points, Color(r, g, b, 0.28), 9.0, true)
-	draw_polyline(points, Color(r, g, b, 0.95), 4.0, true)
-	draw_polyline(points, Color(1.0, 1.0, 1.0, 0.55), 1.4, true)
