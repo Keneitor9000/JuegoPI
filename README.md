@@ -51,16 +51,19 @@ La moto es mou contínuament i només pot girar. Xocar contra la vora, un
 obstacle o qualsevol estela (la pròpia inclosa) elimina el jugador. Guanya
 l'últim jugador viu; les esteles romanen letals després de l'eliminació.
 
-## Com funciona la xarxa
+## Com funciona la xarxa (online web)
 
-- **Amfitrió autoritatiu** (`Net` + `MatchSim`): simula totes les motos, resol
-  les col·lisions i envia instantànies a 15 Hz.
-- **Clients**: envien el seu input a 20 Hz i prediuen la seva moto localment;
-  la resta s'interpola a partir de les instantànies.
-- **Eliminacions i resultats**: els decideix el servidor i es difonen a tots
-  amb RPC fiables, de manera que la classificació és igual a tots els clients.
-- RPC amb `@rpc`, ENet via `ENetMultiplayerPeer`. `Net` és un autoload, així
-  que sobreviu als canvis d'escena (Menú → Sala → Partida → Resultats).
+- **Servidor autoritatiu** (`server/index.js` + `server/match_sim.js`): gestiona sales per codi, simula la partida, resol col·lisions i envia instantànies.
+- **Clients (web/desktop)**: es connecten per WebSocket (`/ws`), envien input i reben instantànies.
+- **Mode 1 jugador (bots)**: funciona en local (sense servidor).
+
+## Desplegament a Render (online)
+
+El repo inclou `Dockerfile` i `render.yaml`.
+
+- Servei web Docker (1 sol servei): serveix el client web (`/web`) i el WebSocket (`/ws`) al mateix port.
+- A Render: crea un **Web Service** des d'aquest repo (Docker). La URL quedarà tipus `https://game.onrender.com` i el joc connectarà automàticament a `wss://.../ws`.
+- Build web (Godot 4.7, export preset `Web`): `web/index.html` (ja inclòs al repo).
 
 ## Estructura
 

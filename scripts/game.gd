@@ -77,8 +77,9 @@ func _ready() -> void:
 		sim.setup(match_data)
 		ready_peers[my_id] = true
 		_initialize_visuals(sim.get_snapshot())
-	elif Net.my_id != 0:
-		announce_ready.rpc_id(1)
+	else:
+		# mode online: el servidor simula i envia snapshots via Net
+		Net.snapshot_received.connect(_on_net_snapshot)
 
 	Net.match_results.connect(_on_results)
 	Net.peer_left.connect(_on_peer_left)
@@ -198,16 +199,13 @@ func _physics_process(delta: float) -> void:
 			apply_snapshot(snap)
 			receive_snapshot.rpc(snap)
 	else:
+		# client online: enviar input al servidor
 		if Net.my_id == 0:
 			return
-		ready_retry += delta
-		if targets.is_empty() and ready_retry >= 1.0:
-			ready_retry = 0.0
-			announce_ready.rpc_id(1)
 		input_acc += delta
 		if input_acc >= 1.0 / INPUT_HZ:
 			input_acc = 0.0
-			receive_input.rpc_id(1, local_steer)
+			Net.send_input(local_steer)
 
 
 func _process(delta: float) -> void:
@@ -312,6 +310,10 @@ func receive_input(steer: float) -> void:
 
 @rpc("call_remote", "unreliable")
 func receive_snapshot(snap: Dictionary) -> void:
+	apply_snapshot(snap)
+
+
+func _on_net_snapshot(snap: Dictionary) -> void:
 	apply_snapshot(snap)
 
 

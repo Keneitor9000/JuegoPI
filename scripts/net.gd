@@ -1,18 +1,19 @@
 extends Node
 
-## Singleton de xarxa (autoload "Net"). Gestiona ENet, la sala d'espera
-## i els RPC globals de la partida.
+## Xarxa online via WebSocket (JSON) + mode bots local.
+## Client web/desktop es connecta a un servidor Node (server/index.js).
 
-const DEFAULT_PORT: int = 7777
+const DEFAULT_PORT: int = 9080
 const MAX_PLAYERS: int = 6
+const DEFAULT_SERVER_URL := "wss://game.onrender.com/ws"
 
 const COLORS := [
-	Color(0.18, 0.94, 1.00), # cian
-	Color(1.00, 0.22, 0.70), # magenta
-	Color(0.40, 1.00, 0.48), # verd
-	Color(1.00, 0.78, 0.20), # ambre
-	Color(0.66, 0.48, 1.00), # violeta
-	Color(1.00, 0.42, 0.22), # taronja
+	Color(0.18, 0.94, 1.00),
+	Color(1.00, 0.22, 0.70),
+	Color(0.40, 1.00, 0.48),
+	Color(1.00, 0.78, 0.20),
+	Color(0.66, 0.48, 1.00),
+	Color(1.00, 0.42, 0.22),
 ]
 
 signal players_updated()
@@ -26,19 +27,33 @@ signal rooms_updated(rooms: Array)
 signal matchmaker_status(message: String)
 signal room_join_ready(info: Dictionary)
 signal lan_rooms_updated(rooms: Array)
+signal snapshot_received(snap: Dictionary)
 
 var player_name: String = "PLAYER"
-var host_address: String = "127.0.0.1"
+var host_address: String = ""
 var host_port: int = DEFAULT_PORT
 var players: Dictionary = {}      # id -> { "name": String, "color": Color }
 var is_host: bool = false
+var is_leader: bool = false
 var my_id: int = 0
 var current_match: Dictionary = {}
 var last_results: Array = []
 var bot_match_count: int = 0
+var last_snapshot: Dictionary = {}
 
-var mm_udp: PacketPeerUDP = null
-var mm_address: String = "127.0.0.1"
+# --- client online ---
+var server_url: String = DEFAULT_SERVER_URL
+var _ws: WebSocketPeer = WebSocketPeer.new()
+var _ws_connected: bool = false
+var _ws_connecting: bool = false
+var current_room_code: String = ""
+var current_room_name: String = ""
+var _pending_create_room_name: String = ""
+var _pending_join_code: String = ""
+
+# compat antics
+var mm_udp = null
+var mm_address: String = ""
 var mm_port: int = 7778
 var mm_room_name: String = ""
 var mm_room_code: String = ""
@@ -48,9 +63,7 @@ var mm_room_registered: bool = false
 var mm_heartbeat: float = 0.0
 var rooms: Array = []
 var pending_join: Dictionary = {}
-
-const LAN_PORT: int = 7779
-var lan_udp: PacketPeerUDP = null
+var lan_udp = null
 var lan_broadcasting: bool = false
 var lan_room_code: String = ""
 var lan_room_name: String = ""
@@ -60,65 +73,148 @@ var lan_rooms: Dictionary = {}
 
 
 func _ready() -> void:
-	multiplayer.peer_connected.connect(_on_peer_connected)
-	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	multiplayer.connected_to_server.connect(_on_connected_to_server)
-	multiplayer.connection_failed.connect(_on_connection_failed)
-	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	if OS.has_feature("web"):
+		server_url = _default_web_server_url()
 
 
-func reset_connection() -> void:
-	if multiplayer.multiplayer_peer != null:
-		multiplayer.multiplayer_peer.close()
-		multiplayer.multiplayer_peer = null
-	players.clear()
-	current_match.clear()
-	last_results.clear()
-	is_host = false
-	my_id = 0
+func _default_web_server_url() -> String:
+	if OS.has_feature("web"):
+		var proto := str(JavaScriptBridge.eval("window.location.protocol"))
+		var host := str(JavaScriptBridge.eval("window.location.host"))
+		var scheme := "wss" if proto == "https:" else "ws"
+		return "%s://%s/ws" % [scheme, host]
+	return DEFAULT_SERVER_URL
 
 
-func host_game(p_name: String, port: int) -> void:
-	reset_connection()
-	player_name = _clean_name(p_name)
-	host_address = "127.0.0.1"
-	host_port = port
-	is_host = true
+func _process(_delta: float) -> void:
+	_poll_ws()
 
-	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, MAX_PLAYERS)
-	if err != OK:
-		connection_error.emit("No s'ha pogut obrir el port %d (codi %d)" % [port, err])
+
+func _poll_ws() -> void:
+	if _ws == null:
+		return
+	var state := _ws.get_ready_state()
+	if state == WebSocketPeer.STATE_CLOSED:
+		if _ws_connecting or _ws_connected:
+			var was := _ws_connected
+			_ws_connecting = false
+			_ws_connected = false
+			if was:
+				server_lost.emit()
+			else:
+				connection_error.emit("No s'ha pogut connectar amb el servidor")
 		return
 
-	multiplayer.multiplayer_peer = peer
-	my_id = multiplayer.get_unique_id()
-	players[my_id] = {"name": player_name, "color": COLORS[0]}
-	players_updated.emit()
-	connected_to_lobby.emit()
+	_ws.poll()
+	state = _ws.get_ready_state()
+
+	if state == WebSocketPeer.STATE_OPEN:
+		if not _ws_connected:
+			_ws_connected = true
+			_ws_connecting = false
+			matchmaker_status.emit("Connectat al servidor")
+			_send({"type": "hello", "name": player_name})
+			# accions pendents
+			if _pending_create_room_name != "":
+				var rn := _pending_create_room_name
+				_pending_create_room_name = ""
+				_send({"type": "create_room", "room_name": rn, "name": player_name})
+			elif _pending_join_code != "":
+				var c := _pending_join_code
+				_pending_join_code = ""
+				_send({"type": "join_room", "code": c, "name": player_name})
+
+		while _ws.get_available_packet_count() > 0:
+			var pkt := _ws.get_packet()
+			var txt := pkt.get_string_from_utf8()
+			var parsed = JSON.parse_string(txt)
+			if typeof(parsed) == TYPE_DICTIONARY:
+				_handle_server_msg(parsed)
 
 
-func join_game(p_name: String, address: String, port: int) -> void:
-	reset_connection()
-	player_name = _clean_name(p_name)
-	host_address = address
-	host_port = port
+func _send(obj: Dictionary) -> void:
+	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_ws.send_text(JSON.stringify(obj))
 
-	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, port)
-	if err != OK:
-		connection_error.emit("No s'ha pogut crear el client (codi %d)" % err)
+
+func connect_to_game_server(url: String = "") -> void:
+	if url.strip_edges() != "":
+		server_url = url.strip_edges()
+	if _ws_connected:
+		matchmaker_status.emit("Connectat al servidor")
 		return
+	if _ws_connecting:
+		return
+	_ws = WebSocketPeer.new()
+	var err := _ws.connect_to_url(server_url)
+	if err != OK:
+		connection_error.emit("No s'ha pogut connectar al servidor (%d)" % err)
+		return
+	_ws_connecting = true
+	matchmaker_status.emit("Connectant al servidor...")
 
-	multiplayer.multiplayer_peer = peer
+
+func _handle_server_msg(msg: Dictionary) -> void:
+	var t := str(msg.get("type", ""))
+	match t:
+		"hello_ack":
+			my_id = int(msg.get("id", 0))
+		"room_state":
+			current_room_code = str(msg.get("code", ""))
+			current_room_name = str(msg.get("room_name", ""))
+			lan_room_code = current_room_code
+			mm_room_code = current_room_code
+			players = _normalize_players(msg.get("players", {}))
+			var leader_id := int(msg.get("leader", 0))
+			is_leader = (leader_id == my_id)
+			is_host = false
+			players_updated.emit()
+			connected_to_lobby.emit()
+		"room_error":
+			var m := str(msg.get("message", "Error"))
+			connection_error.emit(m)
+			matchmaker_status.emit("ERROR: " + m)
+		"match_start":
+			current_match = msg.get("match", {})
+			# assegurar claus int a players
+			var mp: Dictionary = current_match.get("players", {})
+			current_match["players"] = _normalize_players(mp)
+			match_started.emit()
+		"snapshot":
+			var snap: Dictionary = msg.get("snap", {})
+			last_snapshot = snap
+			snapshot_received.emit(snap)
+		"results":
+			last_results = msg.get("results", [])
+			match_results.emit(last_results)
 
 
-func leave_room() -> void:
-	unregister_room()
-	stop_lan_broadcast()
-	stop_lan_discovery()
-	disconnect_matchmaker()
-	reset_connection()
+func _normalize_players(raw) -> Dictionary:
+	var out: Dictionary = {}
+	if typeof(raw) == TYPE_DICTIONARY:
+		for k in raw.keys():
+			var id := int(str(k))
+			var info = raw[k]
+			if typeof(info) == TYPE_DICTIONARY:
+				out[id] = {"name": str(info.get("name", "PLAYER")), "color": _color_from(info.get("color"))}
+	elif typeof(raw) == TYPE_ARRAY:
+		for item in raw:
+			if typeof(item) == TYPE_DICTIONARY:
+				var id := int(item.get("id", 0))
+				out[id] = {"name": str(item.get("name", "PLAYER")), "color": _color_from(item.get("color"))}
+	return out
+
+
+func _color_from(v) -> Color:
+	if typeof(v) == TYPE_COLOR:
+		return v
+	if typeof(v) == TYPE_STRING:
+		return Color.html(v)
+	if typeof(v) == TYPE_DICTIONARY:
+		return Color(float(v.get("r", 1)), float(v.get("g", 1)), float(v.get("b", 1)), float(v.get("a", 1)))
+	if typeof(v) == TYPE_ARRAY and v.size() >= 3:
+		return Color(float(v[0]), float(v[1]), float(v[2]), float(v[3]) if v.size() > 3 else 1.0)
+	return Color.WHITE
 
 
 func _clean_name(p_name: String) -> String:
@@ -128,321 +224,141 @@ func _clean_name(p_name: String) -> String:
 	return s.substr(0, 16)
 
 
-func _on_connected_to_server() -> void:
-	my_id = multiplayer.get_unique_id()
-	rpc_id(1, "register_player", player_name)
+func reset_connection() -> void:
+	_ws.close()
+	_ws = WebSocketPeer.new()
+	_ws_connected = false
+	_ws_connecting = false
+	players.clear()
+	current_match.clear()
+	last_results.clear()
+	current_room_code = ""
+	current_room_name = ""
+	lan_room_code = ""
+	mm_room_code = ""
+	is_host = false
+	is_leader = false
+	my_id = 0
+	_pending_create_room_name = ""
+	_pending_join_code = ""
+
+
+func leave_room() -> void:
+	if _ws_connected and current_room_code != "":
+		_send({"type": "leave_room"})
+	current_room_code = ""
+	current_room_name = ""
+	players.clear()
+	players_updated.emit()
+
+
+func disconnect_from_server() -> void:
+	reset_connection()
+
+
+# --- API usada per la UI ---
+
+func create_online_room(p_name: String, room_name: String) -> void:
+	player_name = _clean_name(p_name)
+	current_room_name = _clean_name(room_name)
+	if not _ws_connected:
+		_pending_create_room_name = current_room_name
+		connect_to_game_server()
+		return
+	_send({"type": "create_room", "room_name": current_room_name, "name": player_name})
+
+
+func join_online_room(p_name: String, code: String) -> void:
+	player_name = _clean_name(p_name)
+	var c := code.strip_edges().to_upper()
+	if c == "":
+		connection_error.emit("Codi de sala buit")
+		return
+	if not _ws_connected:
+		_pending_join_code = c
+		connect_to_game_server()
+		return
+	_send({"type": "join_room", "code": c, "name": player_name})
+
+
+func host_game(p_name: String, _port: int) -> void:
+	# Mode local/offline només per a bots.
+	player_name = _clean_name(p_name)
+	is_host = true
+	is_leader = true
+	my_id = 1
+	players = {1: {"name": player_name, "color": COLORS[0]}}
+	players_updated.emit()
 	connected_to_lobby.emit()
 
 
-func _on_connection_failed() -> void:
-	reset_connection()
-	connection_error.emit("No s'ha pogut connectar amb el servidor")
-
-
-func _on_server_disconnected() -> void:
-	players.clear()
-	server_lost.emit()
-
-
-func _on_peer_connected(_id: int) -> void:
-	pass # L'altre extrem envia register_player.
-
-
-func _on_peer_disconnected(id: int) -> void:
-	if is_host and players.has(id):
-		players.erase(id)
-		players_updated.emit()
-	peer_left.emit(id)
-
-
-@rpc("any_peer", "call_local", "reliable")
-func register_player(p_name: String) -> void:
-	if not multiplayer.is_server():
-		return
-	var id := multiplayer.get_remote_sender_id()
-	if players.has(id) or players.size() >= MAX_PLAYERS:
-		rpc_id(id, "room_rejected", "La sala està plena")
-		return
-	var index := players.size() % COLORS.size()
-	var color: Color = COLORS[index]
-	players[id] = {"name": _clean_name(p_name), "color": color}
-	players_updated.emit()
-	sync_players.rpc(players)
-
-
-@rpc("call_remote", "reliable")
-func room_rejected(message: String) -> void:
-	connection_error.emit(message)
-
-
-@rpc("call_local", "reliable")
-func sync_players(p_players: Dictionary) -> void:
-	players = p_players
-	players_updated.emit()
+func join_game(p_name: String, address: String, port: int) -> void:
+	player_name = _clean_name(p_name)
+	var url := address.strip_edges()
+	if url.begins_with("ws://") or url.begins_with("wss://"):
+		server_url = url
+	else:
+		server_url = "ws://%s:%d" % [url, port]
+	connect_to_game_server()
 
 
 func request_start_match() -> void:
-	if not multiplayer.is_server() or players.size() < 2:
+	if _ws_connected and current_room_code != "":
+		_send({"type": "start_match"})
 		return
-	current_match = {
-		"players": players.duplicate(true),
-		"host_id": 1,
-	}
-	start_match_rpc.rpc(current_match)
+	# local (bots) - no s'usa normalment
+	if not is_host or players.size() < 2:
+		return
+	current_match = {"players": players.duplicate(true), "host_id": 1}
+	match_started.emit()
 
 
 func start_bot_match(bot_count: int) -> void:
 	bot_match_count = clampi(int(bot_count), 1, 4)
 	var pdata := {}
 	pdata[1] = {"name": player_name, "color": COLORS[0], "bot": false}
-	for i in range(1, bot_count + 1):
-		pdata[i + 1] = {
-			"name": "BOT-%d" % i,
+	for i in range(bot_match_count):
+		pdata[i + 2] = {
+			"name": "BOT-%d" % (i + 1),
 			"color": COLORS[(i + 1) % COLORS.size()],
 			"bot": true,
 		}
-	current_match = {
-		"players": pdata,
-		"host_id": 1,
-	}
-	start_match_rpc.rpc(current_match)
-
-
-@rpc("call_local", "reliable")
-func start_match_rpc(p_match: Dictionary) -> void:
-	current_match = p_match
+	current_match = {"players": pdata, "host_id": 1}
+	players = pdata.duplicate(true)
+	is_host = true
+	is_leader = true
+	my_id = 1
 	match_started.emit()
 
 
+func send_input(steer: float) -> void:
+	if _ws_connected:
+		_send({"type": "input", "steer": steer})
+
+
 func report_results(p_results: Array) -> void:
-	if not multiplayer.is_server():
-		return
-	last_results = p_results
-	results_rpc.rpc(p_results)
-
-
-@rpc("call_local", "reliable")
-func results_rpc(p_results: Array) -> void:
 	last_results = p_results
 	match_results.emit(p_results)
 
 
-# --- Servidor de sales (punt de trobada UDP) ---
-
-func connect_matchmaker(address: String, port: int) -> void:
-	disconnect_matchmaker()
-	mm_udp = PacketPeerUDP.new()
-	var err := mm_udp.bind(0)
-	var attempts := 0
-	while err == OK and (mm_udp.get_local_port() < 49152 or mm_udp.get_local_port() == DEFAULT_PORT) and attempts < 20:
-		mm_udp.close()
-		mm_udp = PacketPeerUDP.new()
-		err = mm_udp.bind(0)
-		attempts += 1
-	if err != OK:
-		mm_udp = null
-		matchmaker_status.emit("No s'ha pogut crear el socket UDP")
-		return
-	mm_udp.set_dest_address(address, port)
-	mm_address = address
-	mm_port = port
-	_mm_send("HELLO|%s" % player_name)
-	_mm_send("LIST")
-	matchmaker_status.emit("Connectat al servidor de sales %s:%d" % [address, port])
-
-
-func disconnect_matchmaker() -> void:
-	mm_room_registered = false
-	mm_room_id = -1
-	rooms.clear()
-	if mm_udp != null:
-		mm_udp.close()
-		mm_udp = null
-
-
-func _mm_send(text: String) -> void:
-	if mm_udp != null:
-		mm_udp.put_packet(text.to_utf8_buffer())
-
-
-func _process(_delta: float) -> void:
-	if mm_udp != null:
-		while mm_udp.get_available_packet_count() > 0:
-			_mm_handle(mm_udp.get_packet().get_string_from_utf8().strip_edges())
-		if mm_room_registered:
-			mm_heartbeat += _delta
-			if mm_heartbeat >= 5.0:
-				mm_heartbeat = 0.0
-				_mm_send("HOST|%s|%d" % [mm_room_name, mm_game_port])
-
-	if lan_udp != null:
-		while lan_udp.get_available_packet_count() > 0:
-			var ip := lan_udp.get_packet_ip()
-			var p := lan_udp.get_packet_port()
-			var text := lan_udp.get_packet().get_string_from_utf8().strip_edges()
-			_lan_handle(ip, p, text)
-		_lan_cleanup()
-
-		if lan_broadcasting:
-			lan_broadcast_timer += _delta
-			if lan_broadcast_timer >= 2.0:
-				lan_broadcast_timer = 0.0
-				_lan_broadcast()
-
-
-func _mm_handle(text: String) -> void:
-	var parts := text.split("|")
-	if parts.is_empty():
-		return
-	match parts[0]:
-		"ROOMS":
-			rooms.clear()
-			if parts.size() > 1 and not parts[1].is_empty():
-				for item in parts[1].split(";"):
-					var f := item.split(",")
-					if f.size() >= 4:
-						rooms.append({
-							"code": f[0],
-							"name": f[1],
-							"ip": f[2],
-							"port": int(f[3]),
-						})
-			rooms_updated.emit(rooms)
-		"REGISTERED":
-			if parts.size() > 1:
-				mm_room_id = int(parts[1])
-				mm_room_registered = true
-				matchmaker_status.emit("Sala publicada (id %d)" % mm_room_id)
-		"JOIN_OK":
-			if parts.size() >= 3:
-				pending_join = {
-					"ip": parts[1],
-					"port": int(parts[2]),
-					"name": parts[3] if parts.size() > 3 else "HOST",
-				}
-				room_join_ready.emit(pending_join)
-		"INCOMING":
-			matchmaker_status.emit("Un jugador s'està unint a la sala")
-		"ERROR":
-			if parts.size() > 1:
-				matchmaker_status.emit("ERROR: " + parts[1])
-
-
-func request_rooms() -> void:
-	_mm_send("LIST")
-
-
-func register_room(room_name: String, game_port: int) -> void:
-	mm_room_name = _clean_name(room_name)
-	mm_game_port = game_port
-	if lan_room_code != "":
-		mm_room_code = lan_room_code
-	else:
-		mm_room_code = _gen_room_code()
-	mm_heartbeat = 0.0
-	_mm_send("HOST|%s|%d|%s" % [mm_room_code, game_port, mm_room_name])
-
-
+# Compatibilitat
+func register_room(_room_name: String, _game_port: int) -> void:
+	pass
 func unregister_room() -> void:
-	if mm_room_registered:
-		_mm_send("LEAVE")
-	mm_room_registered = false
-	mm_room_id = -1
-
-
-func request_join_room(code: String) -> void:
-	_mm_send("JOIN|%s|%s" % [code, player_name])
-
-
-func _gen_room_code() -> String:
-	var chars := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	var s := ""
-	for i in range(6):
-		s += chars[randi() % chars.length()]
-	return s
-
-
-# --- Descobriment de sales a la LAN (UDP broadcast) ---
-
+	pass
 func start_lan_discovery() -> void:
-	if lan_udp != null:
-		return
-	lan_udp = PacketPeerUDP.new()
-	if lan_udp.bind(LAN_PORT) != OK:
-		lan_udp = null
-		return
-	lan_udp.set_broadcast_enabled(true)
-
-
+	pass
 func stop_lan_discovery() -> void:
-	if lan_udp != null:
-		lan_udp.close()
-		lan_udp = null
-	lan_rooms.clear()
-	lan_rooms_updated.emit([])
-
-
-func start_lan_broadcast(room_name: String, game_port: int) -> void:
-	lan_room_name = _clean_name(room_name)
-	lan_game_port = game_port
-	if mm_room_code != "":
-		lan_room_code = mm_room_code
-	else:
-		lan_room_code = _gen_room_code()
-	lan_broadcasting = true
-	lan_broadcast_timer = 0.0
-	if lan_udp == null:
-		start_lan_discovery()
-
-
+	pass
+func start_lan_broadcast(_room_name: String, _game_port: int) -> void:
+	pass
 func stop_lan_broadcast() -> void:
-	lan_broadcasting = false
-
-
-func _lan_broadcast() -> void:
-	if lan_udp == null:
-		return
-	if lan_room_code == "":
-		lan_room_code = _gen_room_code()
-	var msg := "NEON|%s|%s|%d" % [lan_room_code, lan_room_name, lan_game_port]
-	lan_udp.set_dest_address("255.255.255.255", LAN_PORT)
-	lan_udp.put_packet(msg.to_utf8_buffer())
-
-
-func _lan_handle(ip: String, _p: int, text: String) -> void:
-	if not text.begins_with("NEON|"):
-		return
-	var parts := text.split("|")
-	if parts.size() < 4:
-		return
-	var code := parts[1]
-	var name := parts[2]
-	var port := int(parts[3])
-	var key := "%s:%d" % [ip, port]
-	lan_rooms[key] = {
-		"code": code,
-		"name": name,
-		"ip": ip,
-		"port": port,
-		"last": Time.get_ticks_msec(),
-	}
-	var arr: Array = []
-	for k in lan_rooms.keys():
-		var r: Dictionary = lan_rooms[k]
-		arr.append({"code": r["code"], "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
-	lan_rooms_updated.emit(arr)
-
-
-func _lan_cleanup() -> void:
-	var now := Time.get_ticks_msec()
-	var changed := false
-	for key in lan_rooms.keys():
-		if now - int(lan_rooms[key]["last"]) > 6000:
-			lan_rooms.erase(key)
-			changed = true
-	if changed:
-		var arr: Array = []
-		for k in lan_rooms.keys():
-			var r: Dictionary = lan_rooms[k]
-			arr.append({"code": r["code"], "name": r["name"], "ip": r["ip"], "port": r["port"], "lan": true})
-		lan_rooms_updated.emit(arr)
+	pass
+func connect_matchmaker(_address: String, _port: int) -> void:
+	pass
+func disconnect_matchmaker() -> void:
+	pass
+func request_rooms() -> void:
+	pass
+func request_join_room(code: String) -> void:
+	join_online_room(player_name, code)

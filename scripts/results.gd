@@ -51,7 +51,7 @@ func _ready() -> void:
 
 	box.add_child(HSeparator.new())
 
-	if Net.is_host:
+	if Net.is_leader or Net.is_host:
 		var again := UIKit.make_button("JUGAR DE NOU", UIKit.CYAN)
 		again.pressed.connect(_on_replay_pressed)
 		box.add_child(again)

@@ -81,18 +81,14 @@ func _refresh() -> void:
 		row.add_child(UIKit.color_chip(color, 16))
 		var suffix := "  (TU)" if id == Net.my_id else ""
 		row.add_child(UIKit.make_label("%s%s" % [info["name"], suffix], 20, color))
-		if Net.is_host and id == 1:
-			row.add_child(UIKit.make_label("  [HOST]", 14, UIKit.DIM))
+		if Net.is_leader and id == Net.my_id:
+			row.add_child(UIKit.make_label("  [LIDER]", 14, UIKit.DIM))
 		player_box.add_child(row)
 
 	var n := ids.size()
-	if Net.is_host:
-		var local := _local_address()
-		info_label.text = "%s:%d  //  %d/6 JUGADORS" % [local, Net.host_port, n]
-	else:
-		info_label.text = "CONNECTAT A %s:%d" % [Net.host_address, Net.host_port]
+	info_label.text = "SALA: %s  //  %d/6 JUGADORS" % [Net.current_room_code, n]
 
-	start_btn.visible = Net.is_host
+	start_btn.visible = Net.is_leader
 	start_btn.disabled = n < 2
 	status_label.text = "Calen almenys 2 jugadors" if n < 2 else "Sala a punt"
 	_update_room_code()
