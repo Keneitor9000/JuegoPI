@@ -114,7 +114,6 @@ func _poll_ws() -> void:
 			_ws_connecting = false
 			matchmaker_status.emit("Connectat al servidor")
 			_send({"type": "hello", "name": player_name})
-			_send({"type": "list_rooms"})
 			# accions pendents
 			if _pending_create_room_name != "":
 				var rn := _pending_create_room_name
@@ -189,11 +188,8 @@ func _handle_server_msg(msg: Dictionary) -> void:
 			last_snapshot = snap
 			snapshot_received.emit(snap)
 		"results":
-			last_results = _normalize_results(msg.get("results", []))
+			last_results = msg.get("results", [])
 			match_results.emit(last_results)
-		"rooms_list":
-			rooms = msg.get("rooms", [])
-			rooms_updated.emit(rooms)
 
 
 func _normalize_players(raw) -> Dictionary:
@@ -209,22 +205,6 @@ func _normalize_players(raw) -> Dictionary:
 			if typeof(item) == TYPE_DICTIONARY:
 				var id := int(item.get("id", 0))
 				out[id] = {"name": str(item.get("name", "PLAYER")), "color": _color_from(item.get("color"))}
-	return out
-
-
-func _normalize_results(raw) -> Array:
-	var out: Array = []
-	if typeof(raw) != TYPE_ARRAY:
-		return out
-	for item in raw:
-		if typeof(item) == TYPE_DICTIONARY:
-			out.append({
-				"id": int(item.get("id", 0)),
-				"name": str(item.get("name", "?")),
-				"color": _color_from(item.get("color")),
-				"place": int(item.get("place", 0)),
-				"reason": str(item.get("reason", "")),
-			})
 	return out
 
 
@@ -382,7 +362,6 @@ func connect_matchmaker(_address: String, _port: int) -> void:
 func disconnect_matchmaker() -> void:
 	pass
 func request_rooms() -> void:
-	if _ws_connected:
-		_send({"type": "list_rooms"})
+	pass
 func request_join_room(code: String) -> void:
 	join_online_room(player_name, code)

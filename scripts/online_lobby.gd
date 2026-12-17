@@ -1,25 +1,24 @@
 extends Control
 
-## Lobby online: connecta al servidor, crea/unix sala per codi o des de la llista.
+## Lobby online: connecta al servidor, crea/unix sala per codi.
 
 var room_name_input: LineEdit
 var room_box: VBoxContainer
 var status_label: Label
 var code_display: LineEdit
 var code_input: LineEdit
-var _refresh_timer: float = 0.0
 
 
 func _ready() -> void:
 	add_child(Arena.new())
 
 	var panel := UIKit.make_panel()
-	panel.position = Vector2(280, 30)
-	panel.custom_minimum_size = Vector2(720, 660)
+	panel.position = Vector2(280, 70)
+	panel.custom_minimum_size = Vector2(720, 580)
 	add_child(panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 
 	var title := UIKit.make_label("MULTIJUGADOR ONLINE", 34, UIKit.CYAN, true)
@@ -67,11 +66,6 @@ func _ready() -> void:
 	box.add_child(code_row)
 
 	box.add_child(HSeparator.new())
-	box.add_child(UIKit.make_label("SALES DISPONIBLES", 15, UIKit.DIM))
-
-	room_box = VBoxContainer.new()
-	room_box.add_theme_constant_override("separation", 6)
-	box.add_child(room_box)
 
 	var back_btn := UIKit.make_button("TORNAR AL MENÚ", Color(0.55, 0.65, 0.75))
 	back_btn.custom_minimum_size = Vector2(300, 42)
@@ -82,47 +76,10 @@ func _ready() -> void:
 	Net.connection_error.connect(_on_error)
 	Net.connected_to_lobby.connect(_on_lobby_ready)
 	Net.players_updated.connect(_update_room_code)
-	Net.rooms_updated.connect(_on_rooms_updated)
 
+	# connectar al servidor
+	Net.player_name = Net.player_name
 	Net.connect_to_game_server()
-	Net.request_rooms()
-
-
-func _process(delta: float) -> void:
-	_refresh_timer += delta
-	if _refresh_timer >= 2.0:
-		_refresh_timer = 0.0
-		Net.request_rooms()
-
-
-func _on_rooms_updated(list: Array) -> void:
-	for child in room_box.get_children():
-		child.queue_free()
-	if list.is_empty():
-		room_box.add_child(UIKit.make_label("Cap sala disponible. Crea'n una.", 16, UIKit.DIM))
-		return
-	for item in list:
-		if typeof(item) != TYPE_DICTIONARY:
-			continue
-		var room: Dictionary = item
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var code := str(room.get("code", ""))
-		var rname := str(room.get("name", "SALA"))
-		var nplayers := int(room.get("players", 0))
-		var info := UIKit.make_label("%s  [%s]  (%d/6)" % [rname, code, nplayers], 17, UIKit.CYAN)
-		info.custom_minimum_size = Vector2(420, 32)
-		row.add_child(info)
-		var btn := UIKit.make_button("UNIR-SE", UIKit.MAGENTA)
-		btn.custom_minimum_size = Vector2(140, 36)
-		btn.pressed.connect(_on_join_room_code.bind(code))
-		row.add_child(btn)
-		room_box.add_child(row)
-
-
-func _on_join_room_code(code: String) -> void:
-	status_label.text = "Unint-se a la sala..."
-	Net.join_online_room(Net.player_name, code)
 
 
 func _on_create_pressed() -> void:
