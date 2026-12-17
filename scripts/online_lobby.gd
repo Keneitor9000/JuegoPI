@@ -6,6 +6,7 @@ var room_name_input: LineEdit
 var game_port_input: LineEdit
 var room_box: VBoxContainer
 var status_label: Label
+var code_display: LineEdit
 var _online_rooms: Array = []
 var _lan_rooms: Array = []
 var _refresh_timer: float = 0.0
@@ -55,6 +56,17 @@ func _ready() -> void:
 	refresh_btn.pressed.connect(Net.request_rooms)
 	buttons.add_child(refresh_btn)
 	box.add_child(buttons)
+
+	var code_row2 := HBoxContainer.new()
+	code_row2.add_theme_constant_override("separation", 10)
+	var code_title := UIKit.make_label("CODI DE SALA:", 15, UIKit.CYAN)
+	code_row2.add_child(code_title)
+	code_display = UIKit.make_input("CODI", 12)
+	code_display.text = "---"
+	code_display.editable = false
+	code_display.custom_minimum_size = Vector2(220, 40)
+	code_row2.add_child(code_display)
+	box.add_child(code_row2)
 
 	box.add_child(HSeparator.new())
 
@@ -154,6 +166,19 @@ func _on_create_pressed() -> void:
 	Net.host_game(Net.player_name, port)
 	Net.register_room(room_name_input.text, port)
 	Net.start_lan_broadcast(room_name_input.text, port)
+	_update_room_code()
+
+
+func _update_room_code() -> void:
+	if code_display == null:
+		return
+	var code := Net.lan_room_code
+	if code.is_empty():
+		code = Net.mm_room_code
+	if code.is_empty():
+		code_display.text = "---"
+	else:
+		code_display.text = code
 
 
 func _on_join_room(room: Dictionary) -> void:

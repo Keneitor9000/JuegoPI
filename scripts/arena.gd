@@ -14,7 +14,6 @@ const CYAN := Color(0.18, 0.94, 1.00)
 const MAGENTA := Color(1.00, 0.22, 0.70)
 
 var obstacles: Array[Rect2] = []
-var _time: float = 0.0
 
 
 static func get_obstacles() -> Array[Rect2]:
@@ -29,12 +28,6 @@ static func get_obstacles() -> Array[Rect2]:
 func _init() -> void:
 	obstacles = Arena.get_obstacles()
 	z_index = -10
-	set_process(true)
-
-
-func _process(delta: float) -> void:
-	_time += delta
-	queue_redraw()
 
 
 func get_bounds() -> Rect2:
@@ -86,9 +79,8 @@ func _draw_emblem() -> void:
 	draw_arc(c, 170.0, 0.0, TAU, 64, Color(0.25, 0.90, 1.0, 0.06), 1.0, true)
 	draw_arc(c, 124.0, 0.0, TAU, 64, Color(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.06), 1.0, true)
 
-	var a := _time * 0.22
-	draw_arc(c, 218.0, a, a + PI * 0.55, 48, Color(1.0, 0.25, 0.70, 0.11), 2.0, true)
-	draw_arc(c, 218.0, a + PI, a + PI * 1.55, 48, Color(0.20, 0.90, 1.0, 0.11), 2.0, true)
+	draw_arc(c, 218.0, 0.0, PI * 0.55, 48, Color(1.0, 0.25, 0.70, 0.11), 2.0, true)
+	draw_arc(c, 218.0, PI, PI * 1.55, 48, Color(0.20, 0.90, 1.0, 0.11), 2.0, true)
 
 	draw_line(c + Vector2(-280, 0), c + Vector2(-232, 0), Color(0.2, 0.9, 1.0, 0.18), 1.0, true)
 	draw_line(c + Vector2(232, 0), c + Vector2(280, 0), Color(0.2, 0.9, 1.0, 0.18), 1.0, true)

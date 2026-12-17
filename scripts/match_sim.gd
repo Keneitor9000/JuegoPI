@@ -14,11 +14,11 @@ const HIT_RADIUS: float = 6.0
 # CONFIGURACIO BOT AI
 # ==================================================
 
-const BOT_LOOKAHEAD: float = 600.0
-const BOT_SAMPLE_DISTANCE: float = 10.0
+const BOT_LOOKAHEAD: float = 320.0
+const BOT_SAMPLE_DISTANCE: float = 20.0
 
-const BOT_RAY_DISTANCE: float = 180.0
-const BOT_RAY_STEP: float = 20.0
+const BOT_RAY_DISTANCE: float = 140.0
+const BOT_RAY_STEP: float = 28.0
 
 const BOT_ATTACK_WEIGHT: float = 85.0
 const BOT_OPEN_WEIGHT: float = 0.16
@@ -133,7 +133,7 @@ func tick(delta: float, inputs: Dictionary) -> void:
 
 		p["since"] = float(p["since"]) + SPEED * delta
 
-		if float(p["since"]) >= 5.0:
+		if float(p["since"]) >= 8.0:
 			p["since"] = 0.0
 
 			var id: int = p["id"]
@@ -217,24 +217,20 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 
 	var pos: Vector2 = p["pos"]
 	var base: Vector2 = p["dir"]
+	var pid: int = p["id"]
+	var my_trail: PackedVector2Array = p["trail"]
 
 	var best_steer := 0.0
 	var best_score := -INF
 
-	# 13 opcions de moviment.
+	# 7 opcions de moviment (menys cost CPU).
 	var candidates := [
 		-1.0,
-		-0.85,
-		-0.7,
-		-0.5,
-		-0.3,
-		-0.15,
+		-0.66,
+		-0.33,
 		0.0,
-		0.15,
-		0.3,
-		0.5,
-		0.7,
-		0.85,
+		0.33,
+		0.66,
 		1.0
 	]
 
@@ -296,11 +292,7 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 			var elapsed := distance / SPEED
 
 			# Comprovem les esteles i els obstacles.
-			if _safe_for(
-				current_pos,
-				p["id"],
-				p["trail"]
-			):
+			if _safe_for(current_pos, pid, my_trail):
 				collision = true
 				break
 
@@ -308,13 +300,14 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 			# PERILL DELS ALTRES JUGADORS
 			# --------------------------------------
 
-			var danger := _bot_player_danger(
-				current_pos,
-				p["id"],
-				elapsed
-			)
+			if i % 2 == 0:
+				var danger := _bot_player_danger(
+					current_pos,
+					p["id"],
+					elapsed
+				)
 
-			player_danger += danger
+				player_danger += danger
 
 			# --------------------------------------
 			# PREDICCIO D'INTERCEPCIO
@@ -400,7 +393,8 @@ func bot_steer(p: Dictionary, delta: float) -> float:
 			var space_score := _bot_space_score(
 				current_pos,
 				direction,
-				p
+				pid,
+				my_trail
 			)
 
 			score += (
@@ -547,7 +541,8 @@ func _bot_player_danger(
 func _bot_ray_clearance(
 	pos: Vector2,
 	direction: Vector2,
-	p: Dictionary
+	pid: int,
+	my_trail: PackedVector2Array
 ) -> float:
 
 	var distance := 0.0
@@ -560,11 +555,7 @@ func _bot_ray_clearance(
 			pos + direction * distance
 		)
 
-		if _safe_for(
-			test_pos,
-			p["id"],
-			p["trail"]
-		):
+		if _safe_for(test_pos, pid, my_trail):
 			return distance
 
 	return BOT_RAY_DISTANCE
@@ -577,16 +568,17 @@ func _bot_ray_clearance(
 func _bot_space_score(
 	pos: Vector2,
 	direction: Vector2,
-	p: Dictionary
+	pid: int,
+	my_trail: PackedVector2Array
 ) -> float:
 
 	var total := 0.0
 	var minimum := INF
 
-	# Analitzem vuit direccions.
-	for i in range(8):
+	# Analitzem quatre direccions (menys cost CPU).
+	for i in range(4):
 
-		var angle := TAU * float(i) / 8.0
+		var angle := TAU * float(i) / 4.0
 
 		var ray_dir := direction.rotated(
 			angle
@@ -595,7 +587,8 @@ func _bot_space_score(
 		var clearance := _bot_ray_clearance(
 			pos,
 			ray_dir,
-			p
+			pid,
+			my_trail
 		)
 
 		total += clearance
@@ -605,7 +598,7 @@ func _bot_space_score(
 			clearance
 		)
 
-	var average := total / 8.0
+	var average := total / 4.0
 
 	# Premiem zones amb espai general
 	# i sortides alternatives.

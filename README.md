@@ -15,8 +15,8 @@ Obre `project.godot` amb Godot 4.7 i prem **F5**. L'escena arrencadora és
 ### Mode 1 jugador (bots)
 
 1. A l'escena inicial, introdueix el teu nom.
-2. Al desplegable de bots (1 a 4) tria la quantitat.
-3. Pulsa **PARTIDA 1 JUGADOR (BOTS)**.
+2. Pulsa **PARTIDA 1 JUGADOR (BOTS)**.
+3. Al menú de bots (1 a 4) tria la quantitat i pulsa **INICIAR PARTIDA**.
 4. La partida comença immediatament: el teu personatge (HOST) contra N bots
    amb IA (eviten parets, obstacles i esteles). Pots tornar a jugar amb
    **JUGAR DE NOU** des de les Resultats.
@@ -25,8 +25,9 @@ Obre `project.godot` amb Godot 4.7 i prem **F5**. L'escena arrencadora és
 
 1. Escriu el nom del jugador.
 2. Pulsa **CREAR SALA** (port per defecte: `7777`).
-3. A la sala d'espera es mostra la IP local i el port. Comparteix-los amb els
-   altres jugadors. Calen almenys 2 jugadors per iniciar.
+3. A la sala d'espera es mostra la IP local i el port, i el codi de la sala
+   (es pot copiar). Comparteix-los amb els altres jugadors. Calen almenys
+   2 jugadors per iniciar.
 4. Pulsa **INICIAR PARTIDA**.
 
 ### Unir-s'hi
@@ -66,6 +67,7 @@ l'últim jugador viu; les esteles romanen letals després de l'eliminació.
 ```
 scenes/
   MainMenu.tscn   Menú: crear / unir-se
+  BotMatch.tscn   Menú de bots (quantitat de bots)
   Lobby.tscn      Sala d'espera amb llista de jugadors
   Game.tscn       Partida multijugador
   Results.tscn    Guanyador i ordre d'eliminació
@@ -74,7 +76,7 @@ scripts/
   net.gd          Autoload: ENet, sala, RPC globals
   match_sim.gd    Simulació autoritativa i col·lisions
   game.gd         Client/amfitrió de la partida, HUD i interpolació
-  main_menu.gd / lobby.gd / results.gd
+  main_menu.gd / bot_match.gd / lobby.gd / results.gd
   ui_kit.gd       Estil neon compartit
   arena.gd        Fons, reixeta, obstacles i marc
   bike.gd         Moto (dibuix i mode xarxa)

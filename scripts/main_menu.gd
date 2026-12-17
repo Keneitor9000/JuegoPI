@@ -3,9 +3,7 @@ extends Control
 ## Menú principal simplificat: 2 opcions.
 
 var name_input: LineEdit
-var bot_count_input: LineEdit
 var status_label: Label
-var _skip_lobby := false
 
 
 func _ready() -> void:
@@ -33,16 +31,6 @@ func _ready() -> void:
 	name_input.text = "PLAYER 01"
 	box.add_child(name_input)
 
-	var bot_count_label := UIKit.make_label("BOTES", 14, UIKit.DIM)
-	bot_count_input = UIKit.make_input("2", 12)
-	bot_count_input.text = "2"
-	bot_count_input.custom_minimum_size = Vector2(80, 40)
-	var bot_row := HBoxContainer.new()
-	bot_row.add_theme_constant_override("separation", 10)
-	bot_row.add_child(bot_count_label)
-	bot_row.add_child(bot_count_input)
-	box.add_child(bot_row)
-
 	var bot_btn := UIKit.make_button("PARTIDA 1 JUGADOR (BOTS)", Color(0.45, 1.0, 0.55))
 	bot_btn.pressed.connect(_on_bot_pressed)
 	box.add_child(bot_btn)
@@ -65,19 +53,9 @@ func _ready() -> void:
 
 
 func _on_bot_pressed() -> void:
-	var n := 2
-	if bot_count_input != null:
-		n = int(bot_count_input.text.strip_edges().to_int())
-	if n < 1:
-		n = 1
-	if n > 4:
-		n = 4
-	status_label.text = "Creant partida amb %d bots..." % n
-	_skip_lobby = true
-	Net.host_game(name_input.text, 7777)
-	_skip_lobby = false
-	Net.start_bot_match(n)
-	get_tree().change_scene_to_file("res://scenes/Game.tscn")
+	Net.player_name = name_input.text
+	status_label.text = "Preparant la partida amb bots..."
+	get_tree().change_scene_to_file("res://scenes/BotMatch.tscn")
 
 
 func _on_multi_pressed() -> void:
@@ -90,8 +68,4 @@ func _on_connection_error(message: String) -> void:
 
 
 func _on_connected_to_lobby() -> void:
-	if _skip_lobby:
-		# Partida amb bots: anem directament a la partida, no a la sala.
-		_skip_lobby = false
-		return
 	get_tree().change_scene_to_file("res://scenes/Lobby.tscn")

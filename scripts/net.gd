@@ -335,7 +335,10 @@ func request_rooms() -> void:
 func register_room(room_name: String, game_port: int) -> void:
 	mm_room_name = _clean_name(room_name)
 	mm_game_port = game_port
-	mm_room_code = _gen_room_code()
+	if lan_room_code != "":
+		mm_room_code = lan_room_code
+	else:
+		mm_room_code = _gen_room_code()
 	mm_heartbeat = 0.0
 	_mm_send("HOST|%s|%d|%s" % [mm_room_code, game_port, mm_room_name])
 
@@ -382,7 +385,10 @@ func stop_lan_discovery() -> void:
 func start_lan_broadcast(room_name: String, game_port: int) -> void:
 	lan_room_name = _clean_name(room_name)
 	lan_game_port = game_port
-	lan_room_code = _gen_room_code()
+	if mm_room_code != "":
+		lan_room_code = mm_room_code
+	else:
+		lan_room_code = _gen_room_code()
 	lan_broadcasting = true
 	lan_broadcast_timer = 0.0
 	if lan_udp == null:

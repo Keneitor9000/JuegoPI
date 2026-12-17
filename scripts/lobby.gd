@@ -3,6 +3,7 @@ extends Control
 ## Sala d'espera: mostra els jugadors connectats i deixa iniciar la partida.
 
 var info_label: Label
+var code_display: LineEdit
 var player_box: VBoxContainer
 var start_btn: Button
 var status_label: Label
@@ -27,6 +28,16 @@ func _ready() -> void:
 	info_label = UIKit.make_label("", 16, UIKit.MAGENTA)
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(info_label)
+
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 10)
+	code_row.add_child(UIKit.make_label("CODI DE SALA:", 15, UIKit.DIM))
+	code_display = UIKit.make_input("CODI", 12)
+	code_display.text = "---"
+	code_display.editable = false
+	code_display.custom_minimum_size = Vector2(220, 40)
+	code_row.add_child(code_display)
+	box.add_child(code_row)
 
 	box.add_child(HSeparator.new())
 	box.add_child(UIKit.make_label("JUGADORS CONNECTATS", 15, UIKit.DIM))
@@ -84,6 +95,19 @@ func _refresh() -> void:
 	start_btn.visible = Net.is_host
 	start_btn.disabled = n < 2
 	status_label.text = "Calen almenys 2 jugadors" if n < 2 else "Sala a punt"
+	_update_room_code()
+
+
+func _update_room_code() -> void:
+	if code_display == null:
+		return
+	var code := Net.lan_room_code
+	if code.is_empty():
+		code = Net.mm_room_code
+	if code.is_empty():
+		code_display.text = "---"
+	else:
+		code_display.text = code
 
 
 func _local_address() -> String:

@@ -37,6 +37,7 @@ var effects: Node2D
 var feed_label: Label
 var alive_label: Label
 var status_box: VBoxContainer
+var _last_alive: int = -1
 
 
 func _ready() -> void:
@@ -252,11 +253,14 @@ func _process(delta: float) -> void:
 	_update_hud()
 
 
-func _update_hud() -> void:
+func _update_hud(force: bool = false) -> void:
 	var alive := 0
 	for id in states.keys():
 		if states[id]["alive"]:
 			alive += 1
+	if not force and alive == _last_alive:
+		return
+	_last_alive = alive
 	alive_label.text = "VIVOS: %d / %d" % [alive, player_names.size()]
 	for id in status_rows.keys():
 		var is_alive := bool(states.get(id, {}).get("alive", true))
