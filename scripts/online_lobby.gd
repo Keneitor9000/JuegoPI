@@ -7,7 +7,9 @@ var room_box: VBoxContainer
 var status_label: Label
 var code_display: LineEdit
 var code_input: LineEdit
+var map_label: Label
 var _refresh_timer: float = 0.0
+var _map_index := 0
 
 
 func _ready() -> void:
@@ -35,6 +37,25 @@ func _ready() -> void:
 	room_name_input.text = "SALA NEON"
 	room_name_input.custom_minimum_size = Vector2(420, 42)
 	box.add_child(room_name_input)
+
+	box.add_child(UIKit.make_label("MAPA", 14, UIKit.DIM))
+	var map_row := HBoxContainer.new()
+	map_row.add_theme_constant_override("separation", 10)
+	var prev_btn := UIKit.make_button("<", Color(0.6, 0.7, 0.8))
+	prev_btn.custom_minimum_size = Vector2(60, 40)
+	prev_btn.pressed.connect(_prev_map)
+	map_row.add_child(prev_btn)
+	map_label = UIKit.make_label("", 18, UIKit.CYAN, true)
+	map_label.custom_minimum_size = Vector2(260, 40)
+	map_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	map_row.add_child(map_label)
+	var next_btn := UIKit.make_button(">", Color(0.6, 0.7, 0.8))
+	next_btn.custom_minimum_size = Vector2(60, 40)
+	next_btn.pressed.connect(_next_map)
+	map_row.add_child(next_btn)
+	box.add_child(map_row)
+	_refresh_map_label()
 
 	var create_btn := UIKit.make_button("CREAR SALA", UIKit.CYAN)
 	create_btn.custom_minimum_size = Vector2(300, 46)
@@ -73,7 +94,7 @@ func _ready() -> void:
 	room_box.add_theme_constant_override("separation", 6)
 	box.add_child(room_box)
 
-	var back_btn := UIKit.make_button("TORNAR AL MENÚ", Color(0.55, 0.65, 0.75))
+	var back_btn := UIKit.make_button("TORNAR AL MENÃš", Color(0.55, 0.65, 0.75))
 	back_btn.custom_minimum_size = Vector2(300, 42)
 	back_btn.pressed.connect(_on_back_pressed)
 	box.add_child(back_btn)
@@ -125,9 +146,25 @@ func _on_join_room_code(code: String) -> void:
 	Net.join_online_room(Net.player_name, code)
 
 
+func _refresh_map_label() -> void:
+	var id := Arena.MAP_ORDER[_map_index]
+	map_label.text = Arena.get_map_name(id)
+
+
+func _prev_map() -> void:
+	_map_index = (_map_index - 1 + Arena.MAP_ORDER.size()) % Arena.MAP_ORDER.size()
+	_refresh_map_label()
+
+
+func _next_map() -> void:
+	_map_index = (_map_index + 1) % Arena.MAP_ORDER.size()
+	_refresh_map_label()
+
+
 func _on_create_pressed() -> void:
 	status_label.text = "Creant sala..."
-	Net.create_online_room(Net.player_name, room_name_input.text)
+	var map_id: String = Arena.MAP_ORDER[_map_index]
+	Net.create_online_room(Net.player_name, room_name_input.text, map_id)
 	_update_room_code()
 
 
@@ -167,3 +204,6 @@ func _on_error(message: String) -> void:
 func _on_back_pressed() -> void:
 	Net.leave_room()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+
+

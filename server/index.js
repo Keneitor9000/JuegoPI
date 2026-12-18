@@ -97,7 +97,7 @@ function startMatch(room) {
   for (const [pid, p] of room.players.entries()) {
     players[String(pid)] = { name: p.name, color: p.color, bot: false };
   }
-  const matchData = { players, host_id: 1 };
+  const matchData = { players, host_id: 1, map_id: room.mapId || 'classic' };
   const sim = new MatchSim();
   sim.setup(matchData);
   room.match = { sim, inputs: {}, tickAcc: 0, snapAcc: 0, ended: false, endTimer: 0, resultsSent: false };
@@ -128,6 +128,7 @@ function handleMessage(ws, msg) {
       started: false,
       leader: client.id,
       match: null,
+      mapId: String(msg.map_id || 'classic').toLowerCase(),
     };
     room.players.set(client.id, { name: client.name, color: COLORS[0] });
     rooms.set(code, room);
