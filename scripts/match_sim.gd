@@ -97,6 +97,10 @@ func setup(match_data: Dictionary) -> void:
 			"since": 0.0,
 		})
 
+		# Enviar també el punt inicial al primer snapshot perquè els clients
+		# puguin començar a construir la mateixa estela que el servidor.
+		_pending_points[id] = [pos]
+
 
 # ==================================================
 # SIMULACIO PRINCIPAL
@@ -718,7 +722,7 @@ func alive_count() -> int:
 # SNAPSHOTS
 # ==================================================
 
-func get_snapshot() -> Dictionary:
+func get_snapshot(clear_pending: bool = true) -> Dictionary:
 
 	var states: Array = []
 
@@ -741,8 +745,9 @@ func get_snapshot() -> Dictionary:
 		"deaths": _pending_deaths.duplicate(true),
 	}
 
-	_pending_points.clear()
-	_pending_deaths.clear()
+	if clear_pending:
+		_pending_points.clear()
+		_pending_deaths.clear()
 
 	return snap
 
