@@ -59,6 +59,7 @@ func _on_bot_pressed() -> void:
 
 
 func _on_multi_pressed() -> void:
+	Net.player_name = name_input.text
 	status_label.text = "Buscant salas..."
 	get_tree().change_scene_to_file("res://scenes/OnlineLobby.tscn")
 

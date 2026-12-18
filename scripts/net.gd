@@ -166,6 +166,9 @@ func _handle_server_msg(msg: Dictionary) -> void:
 			lan_room_code = current_room_code
 			mm_room_code = current_room_code
 			players = _normalize_players(msg.get("players", {}))
+			var you_id := int(msg.get("you", 0))
+			if you_id > 0:
+				my_id = you_id
 			var leader_id := int(msg.get("leader", 0))
 			is_leader = (leader_id == my_id)
 			is_host = false
@@ -186,7 +189,7 @@ func _handle_server_msg(msg: Dictionary) -> void:
 			last_snapshot = snap
 			snapshot_received.emit(snap)
 		"results":
-			last_results = msg.get("results", [])
+			last_results = _normalize_results(msg.get("results", []))
 			match_results.emit(last_results)
 		"rooms_list":
 			rooms = msg.get("rooms", [])
@@ -206,6 +209,23 @@ func _normalize_players(raw) -> Dictionary:
 			if typeof(item) == TYPE_DICTIONARY:
 				var id := int(item.get("id", 0))
 				out[id] = {"name": str(item.get("name", "PLAYER")), "color": _color_from(item.get("color"))}
+	return out
+
+
+func _normalize_results(raw) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for item in raw:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var e: Dictionary = item.duplicate()
+		e["id"] = int(e.get("id", 0))
+		e["name"] = str(e.get("name", "???"))
+		e["color"] = _color_from(e.get("color"))
+		e["place"] = int(e.get("place", 0))
+		e["reason"] = str(e.get("reason", ""))
+		out.append(e)
 	return out
 
 

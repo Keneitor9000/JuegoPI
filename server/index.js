@@ -41,12 +41,14 @@ function send(ws, obj) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
 }
 
-function roomStatePayload(room) {
+function roomStatePayload(room, youId) {
   const players = {};
   for (const [pid, p] of room.players.entries()) {
     players[String(pid)] = { name: p.name, color: p.color };
   }
-  return { type: 'room_state', code: room.code, room_name: room.name, leader: room.leader, players };
+  const payload = { type: 'room_state', code: room.code, room_name: room.name, leader: room.leader, players };
+  if (youId != null) payload.you = youId;
+  return payload;
 }
 
 function broadcastRoom(room, obj) {
@@ -57,7 +59,10 @@ function broadcastRoom(room, obj) {
 }
 
 function broadcastRoomState(room) {
-  broadcastRoom(room, roomStatePayload(room));
+  for (const [pid] of room.players.entries()) {
+    const c = findClientById(pid);
+    if (c) send(c.ws, roomStatePayload(room, pid));
+  }
 }
 
 function findClientById(id) {
@@ -142,15 +147,16 @@ function handleMessage(ws, msg) {
     const code = String(msg.code || '').trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) { send(ws, { type: 'room_error', message: 'Sala no trobada' }); return; }
-    if (room.started) { send(ws, { type: 'room_error', message: 'La partida ja ha comenÃ§at' }); return; }
+    if (room.started) { send(ws, { type: 'room_error', message: 'La partida ja ha comen?at' }); return; }
     if (room.players.has(client.id)) { broadcastRoomState(room); return; }
-    if (room.players.size >= 6) { send(ws, { type: 'room_error', message: 'La sala estÃ  plena' }); return; }
+    if (room.players.size >= 4) { send(ws, { type: 'room_error', message: 'La sala esta plena (max 4)' }); return; }
     leaveRoom(client);
     const index = room.players.size % COLORS.length;
     room.players.set(client.id, { name: client.name, color: COLORS[index] });
     client.roomCode = code;
-    console.log(client.name, 's\'uneix a', code);
+    console.log(client.name, "s'uneix a", code, '(' + room.players.size + ' jugadors)');
     broadcastRoomState(room);
+    send(ws, roomStatePayload(room)); // robustesa: reenviament directe
     return;
   }
 
@@ -318,4 +324,5 @@ server.listen(PORT, () => {
   console.log(`Neon Riders server escoltant a http://0.0.0.0:${PORT}`);
   console.log(`WebSocket a ws://0.0.0.0:${PORT}/ws`);
 });
+
 
