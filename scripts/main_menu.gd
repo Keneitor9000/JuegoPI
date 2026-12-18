@@ -28,7 +28,8 @@ func _ready() -> void:
 
 	box.add_child(UIKit.make_label("NOM DEL JUGADOR", 14, UIKit.DIM))
 	name_input = UIKit.make_input("PLAYER 01", 16)
-	name_input.text = "PLAYER 01"
+	var saved_name := Net.player_name.strip_edges()
+	name_input.text = saved_name if saved_name != "" and saved_name != "PLAYER" else "PLAYER 01"
 	box.add_child(name_input)
 
 	var bot_btn := UIKit.make_button("PARTIDA 1 JUGADOR (BOTS)", Color(0.45, 1.0, 0.55))

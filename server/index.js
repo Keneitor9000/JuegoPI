@@ -156,7 +156,6 @@ function handleMessage(ws, msg) {
     client.roomCode = code;
     console.log(client.name, "s'uneix a", code, '(' + room.players.size + ' jugadors)');
     broadcastRoomState(room);
-    send(ws, roomStatePayload(room)); // robustesa: reenviament directe
     return;
   }
 

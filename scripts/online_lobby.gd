@@ -8,6 +8,7 @@ var status_label: Label
 var code_display: LineEdit
 var code_input: LineEdit
 var _refresh_timer: float = 0.0
+var _going_to_lobby: bool = false
 
 
 func _ready() -> void:
@@ -141,6 +142,9 @@ func _on_join_pressed() -> void:
 
 
 func _on_lobby_ready() -> void:
+	if _going_to_lobby:
+		return
+	_going_to_lobby = true
 	_update_room_code()
 	get_tree().change_scene_to_file("res://scenes/Lobby.tscn")
 
