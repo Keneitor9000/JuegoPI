@@ -318,7 +318,7 @@ func request_start_match() -> void:
 
 
 func start_bot_match(bot_count: int) -> void:
-	bot_match_count = clampi(int(bot_count), 1, 4)
+	bot_match_count = clampi(int(bot_count), 1, MAX_PLAYERS - 1)
 	var pdata := {}
 	pdata[1] = {"name": player_name, "color": COLORS[0], "bot": false}
 	for i in range(bot_match_count):

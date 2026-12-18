@@ -45,7 +45,7 @@ func _ready() -> void:
 	back_btn.pressed.connect(_on_back_pressed)
 	box.add_child(back_btn)
 
-	status_label = UIKit.make_label("2 a 4 bots", 13, UIKit.DIM)
+	status_label = UIKit.make_label("1 a 5 bots (máx. 6 jugadores)", 13, UIKit.DIM)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(status_label)
 
@@ -56,8 +56,8 @@ func _on_start_pressed() -> void:
 		n = bot_count_input.text.strip_edges().to_int()
 	if n < 1:
 		n = 1
-	if n > 4:
-		n = 4
+	if n > 5:
+		n = 5
 	status_label.text = "Creant partida amb %d bots..." % n
 	Net.host_game(Net.player_name, Net.DEFAULT_PORT)
 	Net.start_bot_match(n)
