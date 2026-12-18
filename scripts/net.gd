@@ -28,6 +28,7 @@ signal matchmaker_status(message: String)
 signal room_join_ready(info: Dictionary)
 signal lan_rooms_updated(rooms: Array)
 signal snapshot_received(snap: Dictionary)
+signal kicked(message: String)
 
 var player_name: String = "PLAYER"
 var host_address: String = ""
@@ -178,6 +179,17 @@ func _handle_server_msg(msg: Dictionary) -> void:
 			var m := str(msg.get("message", "Error"))
 			connection_error.emit(m)
 			matchmaker_status.emit("ERROR: " + m)
+		"kicked":
+			var km := str(msg.get("message", "T'han expulsat de la sala"))
+			current_room_code = ""
+			current_room_name = ""
+			lan_room_code = ""
+			mm_room_code = ""
+			players.clear()
+			players_updated.emit()
+			kicked.emit(km)
+			connection_error.emit(km)
+			matchmaker_status.emit(km)
 		"match_start":
 			current_match = msg.get("match", {})
 			# assegurar claus int a players
@@ -335,6 +347,11 @@ func request_start_match() -> void:
 		return
 	current_match = {"players": players.duplicate(true), "host_id": 1}
 	match_started.emit()
+
+
+func kick_player(id: int) -> void:
+	if _ws_connected and current_room_code != "":
+		_send({"type": "kick", "id": id})
 
 
 func start_bot_match(bot_count: int) -> void:

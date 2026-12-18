@@ -65,6 +65,7 @@ func _ready() -> void:
 	Net.match_started.connect(_on_match_started)
 	Net.connection_error.connect(_on_connection_error)
 	Net.server_lost.connect(_on_server_lost)
+	Net.kicked.connect(_on_kicked)
 	_refresh()
 
 
@@ -78,11 +79,19 @@ func _refresh() -> void:
 		var info: Dictionary = Net.players[id]
 		var color: Color = info["color"]
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
 		row.add_child(UIKit.color_chip(color, 16))
 		var suffix := "  (TU)" if id == Net.my_id else ""
-		row.add_child(UIKit.make_label("%s%s" % [info["name"], suffix], 20, color))
+		var name_label := UIKit.make_label("%s%s" % [info["name"], suffix], 20, color)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
 		if Net.is_leader and id == Net.my_id:
-			row.add_child(UIKit.make_label("  [LIDER]", 14, UIKit.DIM))
+			row.add_child(UIKit.make_label("[LIDER]", 14, UIKit.DIM))
+		elif Net.is_leader and id != Net.my_id:
+			var kick_btn := UIKit.make_button("EXPULSAR", Color(1.0, 0.45, 0.45))
+			kick_btn.custom_minimum_size = Vector2(120, 34)
+			kick_btn.pressed.connect(func(): Net.kick_player(int(id)))
+			row.add_child(kick_btn)
 		player_box.add_child(row)
 
 	var n := ids.size()
@@ -135,4 +144,9 @@ func _on_connection_error(message: String) -> void:
 func _on_server_lost() -> void:
 	status_label.text = "Servidor desconnectat"
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+
+func _on_kicked(message: String) -> void:
+	status_label.text = message
+	get_tree().change_scene_to_file("res://scenes/OnlineLobby.tscn")
 

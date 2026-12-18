@@ -164,6 +164,28 @@ function handleMessage(ws, msg) {
     return;
   }
 
+  if (type === 'kick') {
+    const room = rooms.get(client.roomCode);
+    if (!room) return;
+    if (room.leader !== client.id) { send(ws, { type: 'room_error', message: 'Nom?s el l?der pot expulsar' }); return; }
+    if (room.started) { send(ws, { type: 'room_error', message: 'No es pot expulsar durant la partida' }); return; }
+    const targetId = parseInt(msg.id, 10);
+    if (!Number.isFinite(targetId) || targetId === client.id) return;
+    if (!room.players.has(targetId)) return;
+    const target = findClientById(targetId);
+    room.players.delete(targetId);
+    if (target && target.c) {
+      target.c.roomCode = '';
+      send(target.ws, { type: 'kicked', message: "T'han expulsat de la sala" });
+    }
+    if (room.leader === targetId) {
+      const ids = Array.from(room.players.keys()).sort((a, b) => a - b);
+      room.leader = ids[0] || 0;
+    }
+    broadcastRoomState(room);
+    return;
+  }
+
   if (type === 'start_match') {
     const room = rooms.get(client.roomCode);
     if (!room) return;
