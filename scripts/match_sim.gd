@@ -49,9 +49,14 @@ var _pending_deaths: Array = []
 # ==================================================
 
 func setup(match_data: Dictionary) -> void:
-	var map_id := Arena.normalize_map_id(str(match_data.get("map_id", Arena.DEFAULT_MAP)))
-	bounds = Arena.get_bounds_for(map_id)
-	obstacles = Arena.get_obstacles(map_id)
+	bounds = Rect2(
+		Arena.LEFT,
+		Arena.TOP,
+		Arena.WIDTH,
+		Arena.HEIGHT
+	)
+
+	obstacles = Arena.get_obstacles()
 
 	players.clear()
 	elimination_order.clear()
@@ -64,7 +69,7 @@ func setup(match_data: Dictionary) -> void:
 
 	var n := ids.size()
 
-	var center := bounds.position + bounds.size * 0.5
+	var center := Vector2(640, 360)
 	var radius := 170.0 if n < 5 else 205.0
 
 	for i in range(n):
@@ -92,8 +97,8 @@ func setup(match_data: Dictionary) -> void:
 			"since": 0.0,
 		})
 
-		# Enviar tambÃ© el punt inicial al primer snapshot perquÃ¨ els clients
-		# puguin comenÃ§ar a construir la mateixa estela que el servidor.
+		# Enviar també el punt inicial al primer snapshot perquè els clients
+		# puguin començar a construir la mateixa estela que el servidor.
 		_pending_points[id] = [pos]
 
 
@@ -147,7 +152,7 @@ func tick(delta: float, inputs: Dictionary) -> void:
 
 			p["trail"] = tr
 
-	# Les colÂ·lisions es comproven desprÃ©s de moure tothom.
+	# Les col·lisions es comproven després de moure tothom.
 	for p in players:
 		if not p["alive"]:
 			continue
@@ -698,7 +703,7 @@ func kill_disconnected(id: int) -> void:
 	for p in players:
 
 		if p["id"] == id:
-			_kill(p, "DESCONNEXIÃ“")
+			_kill(p, "DESCONNEXIÓ")
 
 
 func alive_count() -> int:
@@ -819,4 +824,3 @@ func _make_entry(
 		"place": place,
 		"reason": ""
 	}
-

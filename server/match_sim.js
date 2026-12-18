@@ -16,47 +16,13 @@ const BOT_PLAYER_DANGER_RADIUS = 100.0;
 const BOT_INTERCEPT_DISTANCE = 260.0;
 const BOT_TARGET_MAX_DISTANCE = 900.0;
 
-const MAPS = {
-  classic: {
-    bounds: { left: 48, top: 48, width: 1184, height: 624, right: 1232, bottom: 672 },
-    obstacles: [
-      { x: 292, y: 188, w: 56, h: 56 },
-      { x: 932, y: 188, w: 56, h: 56 },
-      { x: 292, y: 476, w: 56, h: 56 },
-      { x: 932, y: 476, w: 56, h: 56 },
-    ],
-  },
-  open: {
-    bounds: { left: 28, top: 28, width: 1224, height: 664, right: 1252, bottom: 692 },
-    obstacles: [],
-  },
-  pillars: {
-    bounds: { left: 48, top: 48, width: 1184, height: 624, right: 1232, bottom: 672 },
-    obstacles: [
-      { x: 320, y: 170, w: 48, h: 48 },
-      { x: 612, y: 170, w: 56, h: 56 },
-      { x: 912, y: 170, w: 48, h: 48 },
-      { x: 320, y: 502, w: 48, h: 48 },
-      { x: 612, y: 494, w: 56, h: 56 },
-      { x: 912, y: 502, w: 48, h: 48 },
-      { x: 612, y: 332, w: 56, h: 56 },
-    ],
-  },
-  corridor: {
-    bounds: { left: 48, top: 48, width: 1184, height: 624, right: 1232, bottom: 672 },
-    obstacles: [
-      { x: 260, y: 120, w: 60, h: 180 },
-      { x: 260, y: 420, w: 60, h: 180 },
-      { x: 960, y: 120, w: 60, h: 180 },
-      { x: 960, y: 420, w: 60, h: 180 },
-      { x: 560, y: 300, w: 160, h: 48 },
-    ],
-  },
-};
-
-function getMap(id) {
-  return MAPS[id] || MAPS.classic;
-}
+const ARENA = { left: 48, top: 48, width: 1184, height: 624, right: 1232, bottom: 672 };
+const OBSTACLES = [
+  { x: 292, y: 188, w: 56, h: 56 },
+  { x: 932, y: 188, w: 56, h: 56 },
+  { x: 292, y: 476, w: 56, h: 56 },
+  { x: 932, y: 476, w: 56, h: 56 },
+];
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function len(x, y) { return Math.hypot(x, y); }
@@ -72,9 +38,6 @@ class MatchSim {
     this.eliminationOrder = [];
     this.pendingPoints = {}; // id -> [{x,y}]
     this.pendingDeaths = [];
-    this.mapId = 'classic';
-    this.bounds = MAPS.classic.bounds;
-    this.obstacles = MAPS.classic.obstacles;
   }
 
   setup(matchData) {
@@ -82,14 +45,10 @@ class MatchSim {
     this.eliminationOrder = [];
     this.pendingPoints = {};
     this.pendingDeaths = [];
-    this.mapId = String((matchData && matchData.map_id) || 'classic').toLowerCase();
-    const map = getMap(this.mapId);
-    this.bounds = map.bounds;
-    this.obstacles = map.obstacles;
     const pdata = matchData.players || {};
     const ids = Object.keys(pdata).map((k) => parseInt(k, 10)).sort((a, b) => a - b);
     const n = ids.length;
-    const center = { x: this.bounds.left + this.bounds.width / 2, y: this.bounds.top + this.bounds.height / 2 };
+    const center = { x: 640, y: 360 };
     const radius = n < 5 ? 170 : 205;
     for (let i = 0; i < n; i++) {
       const id = ids[i];
@@ -146,12 +105,11 @@ class MatchSim {
 
   _safeFor(pos, selfId, myTrail) {
     const r = HIT_RADIUS;
-    const b = this.bounds;
-    if (pos.x < b.left + r) return true;
-    if (pos.x > b.right - r) return true;
-    if (pos.y < b.top + r) return true;
-    if (pos.y > b.bottom - r) return true;
-    for (const o of this.obstacles) {
+    if (pos.x < ARENA.left + r) return true;
+    if (pos.x > ARENA.right - r) return true;
+    if (pos.y < ARENA.top + r) return true;
+    if (pos.y > ARENA.bottom - r) return true;
+    for (const o of OBSTACLES) {
       if (pos.x >= o.x - r && pos.x <= o.x + o.w + r && pos.y >= o.y - r && pos.y <= o.y + o.h + r) return true;
     }
     for (const other of this.players) {

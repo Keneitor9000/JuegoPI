@@ -119,7 +119,7 @@ func _poll_ws() -> void:
 			if _pending_create_room_name != "":
 				var rn := _pending_create_room_name
 				_pending_create_room_name = ""
-				_send({"type": "create_room", "room_name": rn, "name": player_name, "map_id": map_id})
+				_send({"type": "create_room", "room_name": rn, "name": player_name})
 			elif _pending_join_code != "":
 				var c := _pending_join_code
 				_pending_join_code = ""
@@ -180,8 +180,6 @@ func _handle_server_msg(msg: Dictionary) -> void:
 			# assegurar claus int a players
 			var mp: Dictionary = current_match.get("players", {})
 			current_match["players"] = _normalize_players(mp)
-			map_id = Arena.normalize_map_id(str(current_match.get("map_id", map_id)))
-			current_match["map_id"] = map_id
 			match_started.emit()
 		"snapshot":
 			var snap: Dictionary = msg.get("snap", {})
@@ -264,15 +262,14 @@ func disconnect_from_server() -> void:
 
 # --- API usada per la UI ---
 
-func create_online_room(p_name: String, room_name: String, p_map_id: String = "classic") -> void:
+func create_online_room(p_name: String, room_name: String) -> void:
 	player_name = _clean_name(p_name)
 	current_room_name = _clean_name(room_name)
-	map_id = Arena.normalize_map_id(p_map_id)
 	if not _ws_connected:
 		_pending_create_room_name = current_room_name
 		connect_to_game_server()
 		return
-	_send({"type": "create_room", "room_name": current_room_name, "name": player_name, "map_id": map_id})
+	_send({"type": "create_room", "room_name": current_room_name, "name": player_name})
 
 
 func join_online_room(p_name: String, code: String) -> void:
@@ -289,7 +286,7 @@ func join_online_room(p_name: String, code: String) -> void:
 
 
 func host_game(p_name: String, _port: int) -> void:
-	# Mode local/offline nomÃ©s per a bots.
+	# Mode local/offline només per a bots.
 	player_name = _clean_name(p_name)
 	is_host = true
 	is_leader = true
@@ -320,9 +317,8 @@ func request_start_match() -> void:
 	match_started.emit()
 
 
-func start_bot_match(bot_count: int, p_map_id: String = "classic") -> void:
+func start_bot_match(bot_count: int) -> void:
 	bot_match_count = clampi(int(bot_count), 1, MAX_PLAYERS - 1)
-	map_id = Arena.normalize_map_id(p_map_id)
 	var pdata := {}
 	pdata[1] = {"name": player_name, "color": COLORS[0], "bot": false}
 	for i in range(bot_match_count):
@@ -331,7 +327,7 @@ func start_bot_match(bot_count: int, p_map_id: String = "classic") -> void:
 			"color": COLORS[(i + 1) % COLORS.size()],
 			"bot": true,
 		}
-	current_match = {"players": pdata, "host_id": 1, "map_id": map_id}
+	current_match = {"players": pdata, "host_id": 1}
 	players = pdata.duplicate(true)
 	is_host = true
 	is_leader = true
@@ -371,5 +367,3 @@ func request_rooms() -> void:
 		_send({"type": "list_rooms"})
 func request_join_room(code: String) -> void:
 	join_online_room(player_name, code)
-
-

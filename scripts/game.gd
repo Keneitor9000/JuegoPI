@@ -45,8 +45,7 @@ func _ready() -> void:
 	is_host = Net.is_host
 	my_id = Net.my_id
 
-	var map_id := str(match_data.get("map_id", Arena.DEFAULT_MAP))
-	add_child(Arena.new(map_id))
+	add_child(Arena.new())
 
 	effects = Node2D.new()
 	effects.z_index = 12

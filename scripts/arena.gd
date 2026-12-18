@@ -1,57 +1,7 @@
 class_name Arena
 extends Node2D
 
-## Mapes i límits de l'arena dins del viewport de 1280x720.
-
-const CYAN := Color(0.18, 0.94, 1.00)
-const MAGENTA := Color(1.00, 0.22, 0.70)
-
-const MAPS := {
-	"classic": {
-		"name": "CLASSIC",
-		"bounds": Rect2(48, 48, 1184, 624),
-		"obstacles": [
-			Rect2(292, 188, 56, 56),
-			Rect2(932, 188, 56, 56),
-			Rect2(292, 476, 56, 56),
-			Rect2(932, 476, 56, 56),
-		],
-	},
-	"open": {
-		"name": "OPEN",
-		"bounds": Rect2(28, 28, 1224, 664),
-		"obstacles": [],
-	},
-	"pillars": {
-		"name": "PILLARS",
-		"bounds": Rect2(48, 48, 1184, 624),
-		"obstacles": [
-			Rect2(320, 170, 48, 48),
-			Rect2(612, 170, 56, 56),
-			Rect2(912, 170, 48, 48),
-			Rect2(320, 502, 48, 48),
-			Rect2(612, 494, 56, 56),
-			Rect2(912, 502, 48, 48),
-			Rect2(612, 332, 56, 56),
-		],
-	},
-	"corridor": {
-		"name": "CORRIDOR",
-		"bounds": Rect2(48, 48, 1184, 624),
-		"obstacles": [
-			Rect2(260, 120, 60, 180),
-			Rect2(260, 420, 60, 180),
-			Rect2(960, 120, 60, 180),
-			Rect2(960, 420, 60, 180),
-			Rect2(560, 300, 160, 48),
-		],
-	},
-}
-
-const MAP_ORDER := ["classic", "open", "pillars", "corridor"]
-const DEFAULT_MAP := "classic"
-
-# Compatibilitat amb codi antic
+## Líimits de l'arena dins del viewport de 1280x720.
 const LEFT: float = 48.0
 const TOP: float = 48.0
 const RIGHT: float = 1232.0
@@ -59,45 +9,29 @@ const BOTTOM: float = 672.0
 const WIDTH: float = RIGHT - LEFT
 const HEIGHT: float = BOTTOM - TOP
 
-var map_id: String = DEFAULT_MAP
+## Paleta neon.
+const CYAN := Color(0.18, 0.94, 1.00)
+const MAGENTA := Color(1.00, 0.22, 0.70)
+
 var obstacles: Array[Rect2] = []
-var _bounds: Rect2 = Rect2(48, 48, 1184, 624)
 
 
-static func normalize_map_id(id: String) -> String:
-	if MAPS.has(id):
-		return id
-	return DEFAULT_MAP
+static func get_obstacles() -> Array[Rect2]:
+	return [
+		Rect2(292, 188, 56, 56),
+		Rect2(932, 188, 56, 56),
+		Rect2(292, 476, 56, 56),
+		Rect2(932, 476, 56, 56),
+	]
 
 
-static func get_map_name(id: String) -> String:
-	var mid := normalize_map_id(id)
-	return str(MAPS[mid]["name"])
-
-
-static func get_obstacles(id: String = DEFAULT_MAP) -> Array[Rect2]:
-	var mid := normalize_map_id(id)
-	var src: Array = MAPS[mid]["obstacles"]
-	var out: Array[Rect2] = []
-	for o in src:
-		out.append(o)
-	return out
-
-
-static func get_bounds_for(id: String = DEFAULT_MAP) -> Rect2:
-	var mid := normalize_map_id(id)
-	return MAPS[mid]["bounds"]
-
-
-func _init(p_map_id: String = DEFAULT_MAP) -> void:
-	map_id = normalize_map_id(p_map_id)
-	obstacles = Arena.get_obstacles(map_id)
-	_bounds = Arena.get_bounds_for(map_id)
+func _init() -> void:
+	obstacles = Arena.get_obstacles()
 	z_index = -10
 
 
 func get_bounds() -> Rect2:
-	return _bounds
+	return Rect2(LEFT, TOP, WIDTH, HEIGHT)
 
 
 func _draw() -> void:
@@ -123,20 +57,19 @@ func _draw_backdrop() -> void:
 
 
 func _draw_grid() -> void:
-	var b := _bounds
-	var x := b.position.x
+	var x := LEFT
 	var i := 0
-	while x <= b.end.x:
+	while x <= RIGHT:
 		var a := 0.055 if i % 5 == 0 else 0.022
-		draw_line(Vector2(x, b.position.y), Vector2(x, b.end.y), Color(0.18, 0.80, 1.0, a), 1.0)
+		draw_line(Vector2(x, TOP), Vector2(x, BOTTOM), Color(0.18, 0.80, 1.0, a), 1.0)
 		i += 1
 		x += 40.0
 
-	var y := b.position.y
+	var y := TOP
 	i = 0
-	while y <= b.end.y:
+	while y <= BOTTOM:
 		var a := 0.055 if i % 5 == 0 else 0.022
-		draw_line(Vector2(b.position.x, y), Vector2(b.end.x, y), Color(0.18, 0.80, 1.0, a), 1.0)
+		draw_line(Vector2(LEFT, y), Vector2(RIGHT, y), Color(0.18, 0.80, 1.0, a), 1.0)
 		i += 1
 		y += 40.0
 
@@ -166,24 +99,20 @@ func _draw_obstacles() -> void:
 
 
 func _draw_frame() -> void:
-	var r := _bounds
+	var r := get_bounds()
 	draw_rect(r.grow(20.0), Color(CYAN.r, CYAN.g, CYAN.b, 0.025), false, 20.0)
 	draw_rect(r.grow(10.0), Color(CYAN.r, CYAN.g, CYAN.b, 0.06), false, 10.0)
 	draw_rect(r, Color(CYAN.r, CYAN.g, CYAN.b, 0.85), false, 2.0)
 	draw_rect(r.grow(-9.0), Color(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.16), false, 1.0)
 
-	var l := 44.0
+	var len := 44.0
 	var t := 4.0
 	var mc := Color(MAGENTA.r, MAGENTA.g, MAGENTA.b, 0.9)
-	var left := r.position.x
-	var top := r.position.y
-	var right := r.end.x
-	var bottom := r.end.y
-	draw_line(Vector2(left, top), Vector2(left + l, top), mc, t, true)
-	draw_line(Vector2(left, top), Vector2(left, top + l), mc, t, true)
-	draw_line(Vector2(right, top), Vector2(right - l, top), mc, t, true)
-	draw_line(Vector2(right, top), Vector2(right, top + l), mc, t, true)
-	draw_line(Vector2(left, bottom), Vector2(left + l, bottom), mc, t, true)
-	draw_line(Vector2(left, bottom), Vector2(left, bottom - l), mc, t, true)
-	draw_line(Vector2(right, bottom), Vector2(right - l, bottom), mc, t, true)
-	draw_line(Vector2(right, bottom), Vector2(right, bottom - l), mc, t, true)
+	draw_line(Vector2(LEFT, TOP), Vector2(LEFT + len, TOP), mc, t, true)
+	draw_line(Vector2(LEFT, TOP), Vector2(LEFT, TOP + len), mc, t, true)
+	draw_line(Vector2(RIGHT, TOP), Vector2(RIGHT - len, TOP), mc, t, true)
+	draw_line(Vector2(RIGHT, TOP), Vector2(RIGHT, TOP + len), mc, t, true)
+	draw_line(Vector2(LEFT, BOTTOM), Vector2(LEFT + len, BOTTOM), mc, t, true)
+	draw_line(Vector2(LEFT, BOTTOM), Vector2(LEFT, BOTTOM - len), mc, t, true)
+	draw_line(Vector2(RIGHT, BOTTOM), Vector2(RIGHT - len, BOTTOM), mc, t, true)
+	draw_line(Vector2(RIGHT, BOTTOM), Vector2(RIGHT, BOTTOM - len), mc, t, true)
