@@ -68,6 +68,9 @@ class MatchSim {
         trail: [{ x: pos.x, y: pos.y }],
         since: 0,
       });
+
+      // Punt inicial perquè els clients puguin començar l'estela.
+      this.pendingPoints[id] = [{ x: pos.x, y: pos.y }];
     }
   }
 
@@ -270,11 +273,13 @@ class MatchSim {
 
   aliveCount() { return this.players.filter((p) => p.alive).length; }
 
-  getSnapshot() {
+  getSnapshot(clearPending = true) {
     const states = this.players.map((p) => ({ id: p.id, x: p.pos.x, y: p.pos.y, a: vecAng(p.dir.x, p.dir.y), alive: p.alive }));
     const snap = { states, points: this.pendingPoints, deaths: this.pendingDeaths };
-    this.pendingPoints = {};
-    this.pendingDeaths = [];
+    if (clearPending) {
+      this.pendingPoints = {};
+      this.pendingDeaths = [];
+    }
     return snap;
   }
 
