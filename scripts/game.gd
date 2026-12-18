@@ -278,19 +278,52 @@ func apply_snapshot(snap: Dictionary) -> void:
 		if not alive:
 			states[id]["alive"] = false
 
-	var points: Dictionary = snap["points"]
-	for id in points.keys():
-		var arr: Array = points[id]
-		for p in arr:
-			trail_nodes[id].add_point(p)
+	var points = snap.get("points", {})
+	if typeof(points) == TYPE_DICTIONARY:
+		for key in points.keys():
+			var id: int = int(str(key))
+			if not trail_nodes.has(id):
+				continue
+			var arr = points[key]
+			if typeof(arr) != TYPE_ARRAY:
+				continue
+			for p in arr:
+				var pt: Vector2
+				if typeof(p) == TYPE_VECTOR2:
+					pt = p
+				elif typeof(p) == TYPE_DICTIONARY:
+					pt = Vector2(float(p.get("x", 0)), float(p.get("y", 0)))
+				else:
+					continue
+				trail_nodes[id].add_point(pt)
 
 	for d in snap["deaths"]:
 		_on_death(d)
 
 
 func _on_death(d: Dictionary) -> void:
-	effects.add_child(Explosion.new(d["pos"], d["color"]))
-	feed_label.text = "%s  ELIMINAT  //  %s" % [d["name"], d["reason"]]
+	var pos_val = d.get("pos", Vector2.ZERO)
+	var pos: Vector2
+	if typeof(pos_val) == TYPE_VECTOR2:
+		pos = pos_val
+	elif typeof(pos_val) == TYPE_DICTIONARY:
+		pos = Vector2(float(pos_val.get("x", 0)), float(pos_val.get("y", 0)))
+	else:
+		pos = Vector2.ZERO
+
+	var col_val = d.get("color", Color.WHITE)
+	var col: Color
+	if typeof(col_val) == TYPE_COLOR:
+		col = col_val
+	elif typeof(col_val) == TYPE_DICTIONARY:
+		col = Color(float(col_val.get("r", 1)), float(col_val.get("g", 1)), float(col_val.get("b", 1)), float(col_val.get("a", 1)))
+	elif typeof(col_val) == TYPE_STRING:
+		col = Color.html(col_val)
+	else:
+		col = Color.WHITE
+
+	effects.add_child(Explosion.new(pos, col))
+	feed_label.text = "%s  ELIMINAT  //  %s" % [str(d.get("name", "?")), str(d.get("reason", ""))]
 	feed_timer = 2.0
 	_update_hud()
 
