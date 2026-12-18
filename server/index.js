@@ -284,6 +284,14 @@ setInterval(() => {
         broadcastRoom(room, { type: 'results', results });
         room.match = null;
         room.started = false;
+      } else {
+        // Enviar snapshots finals perquè els clients es congelin a la posició correcta.
+        m.snapAcc += dt;
+        if (m.snapAcc >= 1 / SNAPSHOT_HZ) {
+          m.snapAcc = 0;
+          const snap = m.sim.getSnapshot();
+          broadcastRoom(room, { type: 'snapshot', snap });
+        }
       }
       continue;
     }

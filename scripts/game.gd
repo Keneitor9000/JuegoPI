@@ -220,6 +220,26 @@ func _process(delta: float) -> void:
 				feed_label.text = ""
 		return
 
+	# Online/cliente: si només queda 1 viu, congelar fins que arribin resultats.
+	if not is_host and states.size() > 0:
+		var alive_now := 0
+		for id in states.keys():
+			if bool(states[id].get("alive", false)):
+				alive_now += 1
+		if alive_now <= 1:
+			for id in bike_nodes.keys():
+				var s = states.get(id, null)
+				var alive := s != null and bool(s.get("alive", false))
+				bike_nodes[id].visible = alive
+				if s != null:
+					bike_nodes[id].set_visual_state(s["pos"], s["angle"], alive)
+			_update_hud()
+			if feed_timer > 0.0:
+				feed_timer -= delta
+				if feed_timer <= 0.0:
+					feed_label.text = ""
+			return
+
 	for id in targets.keys():
 		var t: Dictionary = targets[id]
 		var s: Dictionary = states[id]
