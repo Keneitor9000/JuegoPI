@@ -4,7 +4,7 @@ extends Node
 ## Client web/desktop es connecta a un servidor Node (server/index.js).
 
 const DEFAULT_PORT: int = 9080
-const MAX_PLAYERS: int = 6
+const MAX_PLAYERS: int = 4
 const DEFAULT_SERVER_URL := "wss://game.onrender.com/ws"
 
 const COLORS := [

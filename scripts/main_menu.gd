@@ -1,6 +1,6 @@
 extends Control
 
-## Menú principal simplificat: 2 opcions.
+## MenÃº principal simplificat: 2 opcions.
 
 var name_input: LineEdit
 var status_label: Label
@@ -44,7 +44,7 @@ func _ready() -> void:
 	quit_btn.pressed.connect(get_tree().quit)
 	box.add_child(quit_btn)
 
-	status_label = UIKit.make_label("2 a 6 jugadors", 13, UIKit.DIM)
+	status_label = UIKit.make_label("2 a 4 jugadors", 13, UIKit.DIM)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(status_label)
 
@@ -69,3 +69,4 @@ func _on_connection_error(message: String) -> void:
 
 func _on_connected_to_lobby() -> void:
 	get_tree().change_scene_to_file("res://scenes/Lobby.tscn")
+

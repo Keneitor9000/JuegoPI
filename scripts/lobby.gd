@@ -86,7 +86,7 @@ func _refresh() -> void:
 		player_box.add_child(row)
 
 	var n := ids.size()
-	info_label.text = "SALA: %s  //  %d/6 JUGADORS" % [Net.current_room_code, n]
+	info_label.text = "SALA: %s  //  %d/4 JUGADORS" % [Net.current_room_code, n]
 
 	start_btn.visible = Net.is_leader
 	start_btn.disabled = n < 2
@@ -135,3 +135,4 @@ func _on_connection_error(message: String) -> void:
 func _on_server_lost() -> void:
 	status_label.text = "Servidor desconnectat"
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+

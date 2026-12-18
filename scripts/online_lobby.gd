@@ -73,7 +73,7 @@ func _ready() -> void:
 	room_box.add_theme_constant_override("separation", 6)
 	box.add_child(room_box)
 
-	var back_btn := UIKit.make_button("TORNAR AL MENÚ", Color(0.55, 0.65, 0.75))
+	var back_btn := UIKit.make_button("TORNAR AL MENÃš", Color(0.55, 0.65, 0.75))
 	back_btn.custom_minimum_size = Vector2(300, 42)
 	back_btn.pressed.connect(_on_back_pressed)
 	box.add_child(back_btn)
@@ -110,7 +110,7 @@ func _on_rooms_updated(list: Array) -> void:
 		var code := str(room.get("code", ""))
 		var rname := str(room.get("name", "SALA"))
 		var nplayers := int(room.get("players", 0))
-		var info := UIKit.make_label("%s  [%s]  (%d/6)" % [rname, code, nplayers], 17, UIKit.CYAN)
+		var info := UIKit.make_label("%s  [%s]  (%d/4)" % [rname, code, nplayers], 17, UIKit.CYAN)
 		info.custom_minimum_size = Vector2(420, 32)
 		row.add_child(info)
 		var btn := UIKit.make_button("UNIR-SE", UIKit.MAGENTA)
@@ -167,3 +167,4 @@ func _on_error(message: String) -> void:
 func _on_back_pressed() -> void:
 	Net.leave_room()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+

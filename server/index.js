@@ -1,4 +1,4 @@
-const http = require('http');
+﻿const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
@@ -142,9 +142,9 @@ function handleMessage(ws, msg) {
     const code = String(msg.code || '').trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) { send(ws, { type: 'room_error', message: 'Sala no trobada' }); return; }
-    if (room.started) { send(ws, { type: 'room_error', message: 'La partida ja ha començat' }); return; }
+    if (room.started) { send(ws, { type: 'room_error', message: 'La partida ja ha comenÃ§at' }); return; }
     if (room.players.has(client.id)) { broadcastRoomState(room); return; }
-    if (room.players.size >= 6) { send(ws, { type: 'room_error', message: 'La sala està plena' }); return; }
+    if (room.players.size >= 6) { send(ws, { type: 'room_error', message: 'La sala estÃ  plena' }); return; }
     leaveRoom(client);
     const index = room.players.size % COLORS.length;
     room.players.set(client.id, { name: client.name, color: COLORS[index] });
@@ -162,7 +162,7 @@ function handleMessage(ws, msg) {
   if (type === 'start_match') {
     const room = rooms.get(client.roomCode);
     if (!room) return;
-    if (room.leader !== client.id) { send(ws, { type: 'room_error', message: 'Només el líder pot iniciar' }); return; }
+    if (room.leader !== client.id) { send(ws, { type: 'room_error', message: 'NomÃ©s el lÃ­der pot iniciar' }); return; }
     if (room.players.size < 2) { send(ws, { type: 'room_error', message: 'Calen almenys 2 jugadors' }); return; }
     startMatch(room);
     return;
@@ -251,7 +251,7 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 wss.on('connection', (ws) => {
   const client = { id: nextId++, name: 'PLAYER', roomCode: '' };
   clients.set(ws, client);
-  console.log('Connexió', client.id);
+  console.log('ConnexiÃ³', client.id);
   ws.on('message', (data) => {
     try {
       const msg = JSON.parse(String(data));
@@ -261,7 +261,7 @@ wss.on('connection', (ws) => {
     }
   });
   ws.on('close', () => {
-    console.log('Desconnexió', client.id);
+    console.log('DesconnexiÃ³', client.id);
     leaveRoom(client);
     clients.delete(ws);
   });
@@ -285,7 +285,7 @@ setInterval(() => {
         room.match = null;
         room.started = false;
       } else {
-        // Enviar snapshots finals perquè els clients es congelin a la posició correcta.
+        // Enviar snapshots finals perquÃ¨ els clients es congelin a la posiciÃ³ correcta.
         m.snapAcc += dt;
         if (m.snapAcc >= 1 / SNAPSHOT_HZ) {
           m.snapAcc = 0;
@@ -318,3 +318,4 @@ server.listen(PORT, () => {
   console.log(`Neon Riders server escoltant a http://0.0.0.0:${PORT}`);
   console.log(`WebSocket a ws://0.0.0.0:${PORT}/ws`);
 });
+
